@@ -300,5 +300,8 @@
         "focal": 18
       }
     ]
+  },
+  "presetsInitialized": {
+    "dee-office": true
   }
 }
