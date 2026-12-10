@@ -217,7 +217,8 @@
       "id": "bosor-entry",
       "name": "Підземний палац Босора — територія біля входу",
       "zone": "Підземний палац Босора",
-      "desc": "Кам’яна брама у скелі посеред осіннього карпатського лісу."
+      "desc": "Кам’яна брама у скелі посеред осіннього карпатського лісу.",
+      "hasPanorama": true
     },
     {
       "id": "bosor-hall",
@@ -323,9 +324,24 @@
         "focal": 18,
         "isPano": true
       }
+    ],
+    "bosor-entry": [
+      {
+        "name": "1. Новий ракурс (18mm)",
+        "pos": [
+          0,
+          0,
+          0
+        ],
+        "yaw": 10.6042,
+        "pitch": -0.5275,
+        "focal": 18,
+        "isPano": true
+      }
     ]
   },
   "presetsInitialized": {
-    "dee-office": true
+    "dee-office": true,
+    "bosor-entry": true
   }
 }
