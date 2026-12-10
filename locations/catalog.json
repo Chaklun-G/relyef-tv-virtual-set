@@ -339,7 +339,20 @@
         "isPano": true
       }
     ],
-    "wiz-bedroom": []
+    "wiz-bedroom": [
+      {
+        "name": "1. Новий ракурс (18mm)",
+        "pos": [
+          0,
+          0,
+          0
+        ],
+        "yaw": 4.7779,
+        "pitch": -0.0739,
+        "focal": 18,
+        "isPano": true
+      }
+    ]
   },
   "presetsInitialized": {
     "dee-office": true,
