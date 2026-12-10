@@ -1,0 +1,2340 @@
+<!DOCTYPE html>
+<html lang="uk" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>RELYEF TV • Віртуальний знімальний майданчик 3D</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            obsidian: '#0b0c10',
+            charcoal: '#12141a',
+            panel: '#181b24',
+            borderDark: '#262936',
+            gold: '#d4af37',
+            goldLight: '#f0d78c',
+            goldDim: '#8c7223'
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            display: ['Cinzel', 'Inter', 'serif']
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Three.js Import Map (v0.160.0 via jsDelivr) -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      background-color: #0b0c10;
+      color: #e5e7eb;
+      font-family: 'Inter', sans-serif;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0b0c10; }
+    ::-webkit-scrollbar-thumb { background: #262936; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #d4af37; }
+
+    /* Custom Range Sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: #262936;
+      height: 5px;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #d4af37;
+      cursor: pointer;
+      border: 2px solid #0b0c10;
+      box-shadow: 0 0 8px rgba(212, 175, 55, 0.5);
+    }
+
+    /* HUD Glassmorphism */
+    .glass-panel {
+      background: rgba(15, 17, 23, 0.82);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(212, 175, 55, 0.22);
+    }
+
+    /* Clean Frame Mode Transitions */
+    .hud-element {
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+    .clean-mode .hud-element {
+      opacity: 0 !important;
+      pointer-events: none !important;
+      transform: scale(0.98);
+    }
+    .clean-mode #restore-hud-pill {
+      opacity: 0.25;
+      pointer-events: auto;
+    }
+    .clean-mode #restore-hud-pill:hover {
+      opacity: 1;
+    }
+    #restore-hud-pill {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    /* Cinema Guides Overlay */
+    #cinema-guides {
+      pointer-events: none;
+    }
+    .rule-of-thirds {
+      background-image:
+        linear-gradient(to right, transparent 33.3%, rgba(212,175,55,0.28) 33.3%, rgba(212,175,55,0.28) 33.45%, transparent 33.45%, transparent 66.6%, rgba(212,175,55,0.28) 66.6%, rgba(212,175,55,0.28) 66.75%, transparent 66.75%),
+        linear-gradient(to bottom, transparent 33.3%, rgba(212,175,55,0.28) 33.3%, rgba(212,175,55,0.28) 33.45%, transparent 33.45%, transparent 66.6%, rgba(212,175,55,0.28) 66.6%, rgba(212,175,55,0.28) 66.75%, transparent 66.75%);
+    }
+
+    /* Toast animation */
+    @keyframes slideUp {
+      from { opacity: 0; transform: translate(-50%, 16px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .toast-anim { animation: slideUp 0.28s ease forwards; }
+
+    /* Dropzone highlight */
+    .drag-over {
+      box-shadow: inset 0 0 0 3px #d4af37 !important;
+    }
+  </style>
+</head>
+<body class="bg-obsidian text-gray-100 antialiased selection:bg-gold/30 selection:text-goldLight">
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 1: ГОЛОВНА СТОРІНКА МАЙДАНЧИКА (LOCATION HUB)                    -->
+  <!-- ===================================================================== -->
+  <div id="hub-view" class="min-h-screen flex flex-col">
+    <!-- Top Studio Header -->
+    <header class="sticky top-0 z-30 bg-obsidian/90 backdrop-blur-md border-b border-borderDark">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="flex items-center gap-3.5">
+          <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-gold via-yellow-600 to-goldDim flex items-center justify-center shadow-lg shadow-gold/20 shrink-0">
+            <svg class="w-6 h-6 text-obsidian" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="font-display text-lg sm:text-xl font-bold tracking-wider text-goldLight">RELYEF TV</h1>
+              <span class="text-xs px-2 py-0.5 rounded-full bg-gold/15 text-goldLight border border-gold/30 font-medium">МАЯЧНЯ • 3D STUDIO</span>
+            </div>
+            <p class="text-xs sm:text-sm text-gray-400">Віртуальний знімальний майданчик • 360° скаутинг та рендер для Nano Banana</p>
+          </div>
+        </div>
+
+        <!-- Stats & Primary Actions -->
+        <div class="flex flex-wrap items-center gap-2.5">
+          <div class="flex items-center gap-3 px-3.5 py-2 rounded-xl bg-charcoal border border-borderDark text-xs">
+            <div>
+              <span class="text-gray-400">Локацій:</span>
+              <strong id="stat-total" class="text-white ml-1">47</strong>
+            </div>
+            <span class="text-borderDark">|</span>
+            <div>
+              <span class="text-gray-400">3D готові:</span>
+              <strong id="stat-ready" class="text-emerald-400 ml-1">1</strong>
+            </div>
+          </div>
+
+          <button id="btn-admin-mode" onclick="window.openAdminModal()" class="px-3.5 py-2 rounded-xl bg-charcoal hover:bg-panel border border-borderDark hover:border-gold/50 text-xs sm:text-sm font-medium text-gray-300 transition flex items-center gap-1.5" title="Доступ для завантаження та заміни локацій">
+            <span id="admin-lock-icon">🔒</span> <span id="admin-lock-text">Адмін</span>
+          </button>
+
+          <button id="btn-export-import" class="admin-only hidden px-3.5 py-2 rounded-xl bg-charcoal hover:bg-panel border border-borderDark hover:border-gold/50 text-xs sm:text-sm font-medium text-gray-200 transition flex items-center gap-1.5">
+            <span>⇄</span> Експорт / Імпорт (JSON)
+          </button>
+
+          <button id="btn-add-location" class="admin-only hidden px-4 py-2 rounded-xl bg-gradient-to-r from-gold to-yellow-600 hover:from-goldLight hover:to-gold text-obsidian text-xs sm:text-sm font-semibold shadow-lg shadow-gold/20 transition flex items-center gap-1.5">
+            <span class="text-base leading-none">+</span> Додати локацію
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Hub Content -->
+    <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1">
+      <!-- Featured Quick-Launch Banner for Dee's Office -->
+      <div class="mb-6 rounded-2xl bg-gradient-to-r from-charcoal via-panel to-charcoal border border-gold/30 p-5 sm:p-6 relative overflow-hidden">
+        <div class="absolute -right-12 -top-12 w-56 h-56 bg-gold/10 rounded-full blur-3xl pointer-events-none"></div>
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10">
+          <div class="space-y-1.5">
+            <div class="inline-flex items-center gap-2 text-xs font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-1 rounded-full">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              ПЕРША ГОТОВА 3D-ЛОКАЦІЯ • ПОВНА СВОБОДА РУХУ + 360°
+            </div>
+            <h2 class="text-xl sm:text-2xl font-bold text-white">Кабінет Ді в будинку Чаклуна G</h2>
+            <p class="text-sm text-gray-400 max-w-2xl">
+              Повноцінна 3D-сцена з робочою станцією OSINT (Maltego, Shodan, SpiderFoot), DJ-пультом, зоною бордового дивану, кільцевими люстрами, регулюванням світла та рендером до 4K PNG.
+            </p>
+          </div>
+          <button onclick="window.openLocation('dee-office')" class="shrink-0 px-5 py-3 rounded-xl bg-gold hover:bg-goldLight text-obsidian font-bold text-sm shadow-lg shadow-gold/25 transition flex items-center justify-center gap-2">
+            <span>🎬</span> Відкрити 3D-павільйон
+          </button>
+        </div>
+      </div>
+
+      <!-- Search & Zone Filter Bar -->
+      <div class="flex flex-col gap-3 mb-6">
+        <div class="relative">
+          <svg class="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+          </svg>
+          <input id="search-input" type="text" placeholder="Пошук локації (наприклад: Кабінет Ді, Басейн, Бункер Фраса, Палац Босора...)"
+            class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-charcoal border border-borderDark focus:border-gold focus:outline-none text-sm text-white placeholder-gray-500 transition" />
+        </div>
+
+        <!-- Zone Tabs -->
+        <div id="zone-tabs" class="flex items-center gap-2 overflow-x-auto pb-1.5">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Locations Grid Grouped by Zones -->
+      <div id="locations-container" class="space-y-8 pb-12">
+        <!-- Populated by JS -->
+      </div>
+    </main>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 2: 3D-ЗНІМАЛЬНИЙ ПАВІЛЬЙОН (FULL-SCREEN VIRTUAL CAMERA STUDIO)   -->
+  <!-- ===================================================================== -->
+  <div id="viewer-view" class="fixed inset-0 z-40 hidden bg-obsidian select-none overflow-hidden">
+    <!-- Three.js Canvas Container -->
+    <div id="canvas-container" class="w-full h-full relative cursor-grab active:cursor-grabbing"></div>
+
+    <!-- Optional Cinema Framing & Rule of Thirds Overlay (NEVER exported in PNG) -->
+    <div id="cinema-guides" class="fixed inset-0 hidden z-10 flex items-center justify-center">
+      <div id="guide-frame" class="w-full h-full max-w-full max-h-full border-2 border-gold/50 rule-of-thirds relative shadow-[0_0_0_9999px_rgba(0,0,0,0.45)]">
+        <span class="absolute top-2 left-3 text-[10px] font-mono tracking-widest text-gold/80 bg-black/50 px-1.5 py-0.5 rounded">16:9 SAFE FRAME</span>
+      </div>
+    </div>
+
+    <!-- Restore HUD Pill (Visible in Clean Frame Mode on hover) -->
+    <button id="restore-hud-pill" onclick="window.toggleCleanMode(false)"
+      class="fixed top-4 right-4 z-50 px-3.5 py-2 rounded-full bg-obsidian/85 border border-gold/50 text-goldLight text-xs font-semibold shadow-lg backdrop-blur-md flex items-center gap-1.5">
+      <span>👁️</span> Показати інтерфейс (H)
+    </button>
+
+    <!-- TOP BAR HUD -->
+    <div class="hud-element fixed top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+      <!-- Left: Back + Location Name -->
+      <div class="flex items-center gap-2 pointer-events-auto">
+        <button onclick="window.closeViewer()" class="glass-panel hover:border-gold px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-gray-200 flex items-center gap-1.5 transition">
+          <span>←</span> Каталог
+        </button>
+        <div class="glass-panel px-3.5 py-2 rounded-xl">
+          <div id="viewer-zone-label" class="text-[10px] uppercase tracking-wider text-gold font-semibold">Будинок Чаклуна G</div>
+          <div id="viewer-title-label" class="text-xs sm:text-sm font-bold text-white leading-tight">Кабінет Ді в будинку Чаклуна G</div>
+        </div>
+      </div>
+
+      <!-- Right: Studio Quick Actions -->
+      <div class="flex items-center gap-2 pointer-events-auto flex-wrap">
+        <label class="admin-only hidden glass-panel hover:border-gold px-3 py-2 rounded-xl text-xs font-medium text-gray-200 cursor-pointer flex items-center gap-1.5 transition" title="Завантажити або замінити 360° панораму (.jpg/.png) чи 3D (.glb)">
+          <span>📂</span> <span class="hidden sm:inline">Завантажити / Замінити</span>
+          <input id="viewer-file-input" type="file" accept=".glb,.gltf,.jpg,.jpeg,.png,.webp" class="hidden" />
+        </label>
+
+        <button id="btn-toggle-guides" onclick="window.toggleGuides()" class="glass-panel hover:border-gold px-3 py-2 rounded-xl text-xs font-medium text-gray-200 flex items-center gap-1.5 transition" title="Сітка третин і рамка 16:9">
+          <span>⊞</span> <span class="hidden md:inline">Сітка 16:9</span>
+        </button>
+
+        <button onclick="window.toggleCleanMode(true)" class="glass-panel hover:border-gold px-3 py-2 rounded-xl text-xs font-medium text-goldLight flex items-center gap-1.5 transition" title="Сховати весь інтерфейс (Клавіша H)">
+          <span>👁️</span> <span class="hidden sm:inline">Чистий кадр (H)</span>
+        </button>
+
+        <button id="btn-open-render" onclick="window.toggleRenderMenu()" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-gold to-yellow-600 hover:from-goldLight hover:to-gold text-obsidian text-xs sm:text-sm font-bold shadow-lg shadow-gold/25 flex items-center gap-1.5 transition">
+          <span>📸</span> Зробити рендер PNG
+        </button>
+      </div>
+    </div>
+
+    <!-- RENDER EXPORT POPOVER -->
+    <div id="render-popover" class="hud-element hidden fixed top-16 right-3 z-30 w-72 glass-panel rounded-2xl p-4 shadow-2xl space-y-3.5">
+      <div class="flex items-center justify-between border-b border-borderDark pb-2">
+        <span class="text-xs font-bold uppercase tracking-wider text-goldLight">Експорт для Nano Banana</span>
+        <button onclick="window.toggleRenderMenu(false)" class="text-gray-400 hover:text-white text-sm">✕</button>
+      </div>
+
+      <div>
+        <label class="block text-[11px] text-gray-400 mb-1.5">Формат кадру (Співвідношення)</label>
+        <div class="grid grid-cols-3 gap-1.5">
+          <button data-aspect="16:9" class="render-aspect-btn px-2 py-1.5 rounded-lg text-xs font-semibold bg-gold text-obsidian">16:9 Кіно</button>
+          <button data-aspect="9:16" class="render-aspect-btn px-2 py-1.5 rounded-lg text-xs font-semibold bg-charcoal text-gray-300 border border-borderDark">9:16 Shorts</button>
+          <button data-aspect="1:1" class="render-aspect-btn px-2 py-1.5 rounded-lg text-xs font-semibold bg-charcoal text-gray-300 border border-borderDark">1:1 Пост</button>
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-[11px] text-gray-400 mb-1.5">Роздільна здатність</label>
+        <div class="grid grid-cols-3 gap-1.5">
+          <button data-res="1080" class="render-res-btn px-2 py-1.5 rounded-lg text-xs font-semibold bg-gold text-obsidian">Full HD</button>
+          <button data-res="1440" class="render-res-btn px-2 py-1.5 rounded-lg text-xs font-semibold bg-charcoal text-gray-300 border border-borderDark">2K QHD</button>
+          <button data-res="2160" class="render-res-btn px-2 py-1.5 rounded-lg text-xs font-semibold bg-charcoal text-gray-300 border border-borderDark">4K UHD</button>
+        </div>
+      </div>
+
+      <p class="text-[11px] text-gray-400 leading-relaxed">
+        Рендер виконується чисто без стрілок, сітки та елементів інтерфейсу.
+      </p>
+
+      <button onclick="window.executeRenderPNG()" class="w-full py-2.5 rounded-xl bg-gold hover:bg-goldLight text-obsidian font-bold text-xs shadow-lg transition">
+        ⬇ Завантажити чистий PNG
+      </button>
+    </div>
+
+    <!-- LEFT SIDEBAR: CAMERA PRESETS (РАКУРСИ) & CONTROLS -->
+    <div id="left-panel" class="hud-element fixed left-3 top-20 z-20 w-64 max-h-[calc(100vh-11rem)] overflow-y-auto glass-panel rounded-2xl p-3.5 space-y-3 hidden sm:block">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold uppercase tracking-wider text-goldLight">🎥 Ракурси камери</span>
+        <button onclick="window.saveCurrentAngle()" class="text-[11px] text-gold hover:text-goldLight font-medium">+ Зберегти</button>
+      </div>
+
+      <div id="presets-list" class="space-y-1.5">
+        <!-- Populated by JS -->
+      </div>
+
+      <!-- Auto-hide toggle -->
+      <label class="flex items-center gap-2 pt-2 border-t border-borderDark cursor-pointer">
+        <input id="chk-autohide" type="checkbox" checked class="accent-gold w-3.5 h-3.5 rounded" />
+        <span class="text-[11px] text-gray-300 leading-tight">Автоприховування інтерфейсу після вибору ракурсу</span>
+      </label>
+
+      <!-- Controls Hint -->
+      <div class="pt-2 border-t border-borderDark text-[10px] text-gray-400 space-y-1">
+        <div><strong class="text-gray-200">ЛКМ + рух:</strong> Огляд 360°</div>
+        <div><strong class="text-gray-200">WASD / Стрілки / ПКМ:</strong> Рух по кімнаті</div>
+        <div><strong class="text-gray-200">Q / E:</strong> Висота камери</div>
+        <div><strong class="text-gray-200">Колесо миші:</strong> Зум (об'єктив)</div>
+      </div>
+    </div>
+
+    <!-- RIGHT SIDEBAR: LIGHTING & LENS STUDIO -->
+    <div id="right-panel" class="hud-element fixed right-3 top-20 z-20 w-64 max-h-[calc(100vh-11rem)] overflow-y-auto glass-panel rounded-2xl p-3.5 space-y-3.5 hidden lg:block">
+      <!-- Cinema Lens / Zoom -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-goldLight">🔭 Об'єктив (Зум)</span>
+          <span id="lens-readout" class="text-xs font-mono text-gold font-semibold">35mm</span>
+        </div>
+        <input id="slider-lens" type="range" min="18" max="135" value="35" step="1" class="w-full" />
+        <div class="grid grid-cols-4 gap-1">
+          <button onclick="window.setFocalLength(24)" class="lens-btn py-1 rounded-lg bg-charcoal hover:bg-panel border border-borderDark text-[11px] text-gray-300">24mm</button>
+          <button onclick="window.setFocalLength(35)" class="lens-btn py-1 rounded-lg bg-charcoal hover:bg-panel border border-borderDark text-[11px] text-gray-300">35mm</button>
+          <button onclick="window.setFocalLength(50)" class="lens-btn py-1 rounded-lg bg-charcoal hover:bg-panel border border-borderDark text-[11px] text-gray-300">50mm</button>
+          <button onclick="window.setFocalLength(85)" class="lens-btn py-1 rounded-lg bg-charcoal hover:bg-panel border border-borderDark text-[11px] text-gray-300">85mm</button>
+        </div>
+      </div>
+
+      <!-- Camera Height -->
+      <div class="space-y-1.5 pt-2 border-t border-borderDark">
+        <div class="flex items-center justify-between text-[11px]">
+          <span class="text-gray-300">Висота камери (Q/E)</span>
+          <span id="height-readout" class="font-mono text-gray-400">1.55m</span>
+        </div>
+        <input id="slider-height" type="range" min="0.5" max="2.8" value="1.55" step="0.05" class="w-full" />
+      </div>
+
+      <!-- Lighting Presets -->
+      <div class="space-y-2 pt-2 border-t border-borderDark">
+        <span class="text-xs font-bold uppercase tracking-wider text-goldLight block">💡 Освітлення сцени</span>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button onclick="window.applyLightPreset('day')" class="px-2 py-1.5 rounded-lg bg-charcoal hover:border-gold border border-borderDark text-[11px] text-left text-gray-200 transition">☀️ Денний офіс</button>
+          <button onclick="window.applyLightPreset('evening')" class="px-2 py-1.5 rounded-lg bg-charcoal hover:border-gold border border-borderDark text-[11px] text-left text-gray-200 transition">🌇 Теплий вечір</button>
+          <button onclick="window.applyLightPreset('noir')" class="px-2 py-1.5 rounded-lg bg-charcoal hover:border-gold border border-borderDark text-[11px] text-left text-gray-200 transition">🌙 Нічний нуар</button>
+          <button onclick="window.applyLightPreset('monitors')" class="px-2 py-1.5 rounded-lg bg-charcoal hover:border-gold border border-borderDark text-[11px] text-left text-gray-200 transition">💻 Тільки монітори</button>
+        </div>
+      </div>
+
+      <!-- Individual Lights -->
+      <div class="space-y-2.5 pt-2 border-t border-borderDark text-[11px]">
+        <div>
+          <div class="flex justify-between mb-1">
+            <span class="text-gray-300">Люстри (кільця)</span>
+            <span id="val-chandelier" class="font-mono text-gray-400">100%</span>
+          </div>
+          <input id="slider-chandelier" type="range" min="0" max="2" value="1" step="0.05" class="w-full" />
+        </div>
+        <div>
+          <div class="flex justify-between mb-1">
+            <span class="text-gray-300">Підсвітка полиць і картин</span>
+            <span id="val-accents" class="font-mono text-gray-400">100%</span>
+          </div>
+          <input id="slider-accents" type="range" min="0" max="2" value="1" step="0.05" class="w-full" />
+        </div>
+        <div>
+          <div class="flex justify-between mb-1">
+            <span class="text-gray-300">Торшер у кутку</span>
+            <span id="val-lamp" class="font-mono text-gray-400">100%</span>
+          </div>
+          <input id="slider-lamp" type="range" min="0" max="2" value="1" step="0.05" class="w-full" />
+        </div>
+        <div>
+          <div class="flex justify-between mb-1">
+            <span class="text-gray-300">Світіння моніторів</span>
+            <span id="val-monitors" class="font-mono text-gray-400">100%</span>
+          </div>
+          <input id="slider-monitors" type="range" min="0.2" max="2.5" value="1" step="0.05" class="w-full" />
+        </div>
+        <div>
+          <div class="flex justify-between mb-1">
+            <span class="text-gray-300">Загальна експозиція</span>
+            <span id="val-exposure" class="font-mono text-gray-400">1.15</span>
+          </div>
+          <input id="slider-exposure" type="range" min="0.3" max="2.2" value="1.15" step="0.05" class="w-full" />
+        </div>
+        <div>
+          <div class="flex justify-between mb-1">
+            <span class="text-gray-300">Температура (Тепло ↔ Холод)</span>
+            <span id="val-temp" class="font-mono text-gray-400">0</span>
+          </div>
+          <input id="slider-temp" type="range" min="-1" max="1" value="0" step="0.05" class="w-full" />
+        </div>
+      </div>
+    </div>
+
+    <!-- BOTTOM BAR: MOBILE PANEL TOGGLES + MINI D-PAD -->
+    <div class="hud-element fixed bottom-3 left-3 right-3 z-20 flex items-end justify-between pointer-events-none">
+      <div class="flex items-center gap-2 pointer-events-auto">
+        <button onclick="document.getElementById('left-panel').classList.toggle('hidden')" class="sm:hidden glass-panel px-3 py-2 rounded-xl text-xs font-medium text-goldLight">🎥 Ракурси</button>
+        <button onclick="document.getElementById('right-panel').classList.toggle('hidden')" class="lg:hidden glass-panel px-3 py-2 rounded-xl text-xs font-medium text-goldLight">💡 Світло / Зум</button>
+        <button onclick="document.getElementById('mobile-dpad').classList.toggle('hidden')" class="glass-panel px-3 py-2 rounded-xl text-xs font-medium text-gray-300" title="Кнопки руху">🕹️ Рух</button>
+      </div>
+
+      <!-- On-screen Mini D-Pad (Hidden by default on desktop, toggleable) -->
+      <div id="mobile-dpad" class="hidden pointer-events-auto glass-panel p-2 rounded-2xl grid grid-cols-3 gap-1.5">
+        <div></div>
+        <button onpointerdown="window.setMoveKey('w',true)" onpointerup="window.setMoveKey('w',false)" onpointerleave="window.setMoveKey('w',false)" class="w-10 h-10 rounded-lg bg-charcoal active:bg-gold active:text-obsidian flex items-center justify-center text-sm font-bold">▲</button>
+        <div></div>
+        <button onpointerdown="window.setMoveKey('a',true)" onpointerup="window.setMoveKey('a',false)" onpointerleave="window.setMoveKey('a',false)" class="w-10 h-10 rounded-lg bg-charcoal active:bg-gold active:text-obsidian flex items-center justify-center text-sm font-bold">◀</button>
+        <button onpointerdown="window.setMoveKey('s',true)" onpointerup="window.setMoveKey('s',false)" onpointerleave="window.setMoveKey('s',false)" class="w-10 h-10 rounded-lg bg-charcoal active:bg-gold active:text-obsidian flex items-center justify-center text-sm font-bold">▼</button>
+        <button onpointerdown="window.setMoveKey('d',true)" onpointerup="window.setMoveKey('d',false)" onpointerleave="window.setMoveKey('d',false)" class="w-10 h-10 rounded-lg bg-charcoal active:bg-gold active:text-obsidian flex items-center justify-center text-sm font-bold">▶</button>
+      </div>
+    </div>
+
+    <!-- Placeholder Stage Banner (shown only on empty locations without 3D/360 loaded) -->
+    <div id="empty-stage-banner" class="hud-element hidden fixed left-1/2 bottom-16 -translate-x-1/2 z-20 glass-panel px-5 py-3.5 rounded-2xl text-center max-w-md w-[90%]">
+      <div class="text-xs font-bold text-goldLight mb-1">Локація ще в підготовці</div>
+      <p id="empty-stage-desc" class="text-[11px] text-gray-300 mb-2.5">360° панорама для цієї локації ще не завантажена адміністратором студії.</p>
+      <button onclick="document.getElementById('viewer-file-input').click()" class="admin-only hidden px-4 py-1.5 rounded-lg bg-gold text-obsidian text-xs font-bold hover:bg-goldLight transition">
+        📂 Завантажити 360° панораму на сайт
+      </button>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: ДОДАТИ НОВУ ЛОКАЦІЮ                                            -->
+  <!-- ===================================================================== -->
+  <div id="modal-add" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-charcoal border border-gold/30 rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-borderDark pb-3">
+        <h3 class="text-base font-bold text-goldLight">+ Додати нову локацію</h3>
+        <button onclick="window.closeModal('modal-add')" class="text-gray-400 hover:text-white">✕</button>
+      </div>
+
+      <form id="form-add-location" class="space-y-3.5">
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Назва локації *</label>
+          <input id="input-loc-name" type="text" required placeholder="Наприклад: Таємна лабораторія в Карпатах"
+            class="w-full px-3 py-2 rounded-xl bg-obsidian border border-borderDark focus:border-gold focus:outline-none text-sm text-white" />
+        </div>
+
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Зона / Група</label>
+          <select id="input-loc-zone" class="w-full px-3 py-2 rounded-xl bg-obsidian border border-borderDark focus:border-gold focus:outline-none text-sm text-white">
+            <!-- Populated by JS -->
+          </select>
+        </div>
+
+        <div id="custom-zone-wrap" class="hidden">
+          <label class="block text-xs text-gray-400 mb-1">Назва нової зони *</label>
+          <input id="input-loc-custom-zone" type="text" placeholder="Наприклад: Локації в Єгипті"
+            class="w-full px-3 py-2 rounded-xl bg-obsidian border border-borderDark focus:border-gold focus:outline-none text-sm text-white" />
+        </div>
+
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Короткий опис</label>
+          <textarea id="input-loc-desc" rows="2" placeholder="Атмосфера, деталі інтер'єру, освітлення..."
+            class="w-full px-3 py-2 rounded-xl bg-obsidian border border-borderDark focus:border-gold focus:outline-none text-sm text-white"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Опціонально: файл 3D (.glb/.gltf) або 360° (.jpg/.png)</label>
+          <input id="input-loc-file" type="file" accept=".glb,.gltf,.jpg,.jpeg,.png,.webp"
+            class="w-full text-xs text-gray-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-gold/20 file:text-goldLight hover:file:bg-gold/30" />
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="window.closeModal('modal-add')" class="px-4 py-2 rounded-xl bg-panel text-gray-300 text-xs font-medium hover:text-white">Скасувати</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-gold hover:bg-goldLight text-obsidian text-xs font-bold shadow-lg">Додати на майданчик</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: ЕКСПОРТ / ІМПОРТ КАТАЛОГУ (JSON)                               -->
+  <!-- ===================================================================== -->
+  <div id="modal-json" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-charcoal border border-gold/30 rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-borderDark pb-3">
+        <h3 class="text-base font-bold text-goldLight">Експорт / Імпорт каталогу локацій</h3>
+        <button onclick="window.closeModal('modal-json')" class="text-gray-400 hover:text-white">✕</button>
+      </div>
+
+      <p class="text-xs text-gray-400 leading-relaxed">
+        Збережіть список усіх ваших локацій і збережених ракурсів у JSON-файл для резервної копії або передачі команді RELYEF TV.
+      </p>
+
+      <div class="space-y-2.5">
+        <button onclick="window.exportCatalogJSON()" class="w-full py-2.5 rounded-xl bg-gold hover:bg-goldLight text-obsidian font-bold text-xs transition">
+          ⬇ Завантажити каталог (JSON)
+        </button>
+
+        <label class="w-full py-2.5 rounded-xl bg-panel hover:border-gold border border-borderDark text-gray-200 font-semibold text-xs flex items-center justify-center gap-2 cursor-pointer transition">
+          <span>⬆ Імпортувати каталог (JSON)</span>
+          <input id="input-import-json" type="file" accept=".json" class="hidden" />
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: РЕЖИМ АДМІНІСТРАТОРА (GITHUB АВТО-ПУБЛІКАЦІЯ ДЛЯ ВСІХ)         -->
+  <!-- ===================================================================== -->
+  <div id="modal-admin" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-charcoal border border-gold/30 rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-borderDark pb-3">
+        <h3 class="text-base font-bold text-goldLight">🔑 Доступ адміністратора</h3>
+        <button onclick="window.closeModal('modal-admin')" class="text-gray-400 hover:text-white">✕</button>
+      </div>
+
+      <p class="text-xs text-gray-400 leading-relaxed">
+        Введіть ключ доступу (GitHub Token), щоб завантажувати та замінювати локації прямо на сайті. Усі зміни автоматично публікуються для кожного, хто має посилання.
+      </p>
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Репозиторій GitHub</label>
+          <input id="input-gh-repo" type="text" value="chaklun-g/relyef-virtual-set"
+            class="w-full px-3 py-2 rounded-xl bg-obsidian border border-borderDark focus:border-gold focus:outline-none text-xs font-mono text-gray-200" />
+        </div>
+
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Ключ доступу (Пароль / GitHub Token) *</label>
+          <input id="input-gh-token" type="password" placeholder="github_pat_..."
+            class="w-full px-3 py-2 rounded-xl bg-obsidian border border-borderDark focus:border-gold focus:outline-none text-sm text-white" />
+        </div>
+
+        <div id="admin-status-box" class="hidden text-xs px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400">
+          ✅ Режим адміністратора активний. Усі завантаження автоматично публікуються на GitHub.
+        </div>
+
+        <div class="flex items-center justify-between gap-2 pt-2">
+          <button type="button" id="btn-admin-logout" onclick="window.logoutAdmin()" class="hidden px-3.5 py-2 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-300 text-xs font-medium transition">
+            Вийти
+          </button>
+          <div class="flex gap-2 ml-auto">
+            <button type="button" onclick="window.closeModal('modal-admin')" class="px-4 py-2 rounded-xl bg-panel text-gray-300 text-xs font-medium hover:text-white">Скасувати</button>
+            <button type="button" onclick="window.saveAdminToken()" class="px-5 py-2 rounded-xl bg-gold hover:bg-goldLight text-obsidian text-xs font-bold shadow-lg">Увійти</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl bg-charcoal border border-gold/50 text-goldLight text-xs sm:text-sm font-medium shadow-2xl"></div>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN APPLICATION & THREE.JS 3D STUDIO SCRIPT                          -->
+  <!-- ===================================================================== -->
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+    // =========================================================================
+    // 1. CATALOG DATA (ALL 47 STUDIO LOCATIONS GROUPED INTO 6 ZONES)
+    // =========================================================================
+    const DEFAULT_ZONES = [
+      "Будинок Чаклуна G — Інтер'єри",
+      "Територія біля будинку Чаклуна G",
+      "Локації Професора",
+      "Підземний готельний диско-клуб Дівчини Ді",
+      "Бункер Фраса",
+      "Підземний палац Босора"
+    ];
+
+    const DEFAULT_LOCATIONS = [
+      // Zone 1: Будинок Чаклуна G — Інтер'єри (18)
+      { id: 'dee-office', name: 'Кабінет Ді в будинку Чаклуна G', zone: DEFAULT_ZONES[0], builtin: true, desc: 'OSINT-станція (Maltego, Shodan, SpiderFoot), DJ-пульт, зона бордового дивану, кільцеві люстри, вихід у коридор і спальню.' },
+      { id: 'wiz-pool-hall', name: 'Хол - гостинна біля басейну в будинку Чаклуна G', zone: DEFAULT_ZONES[0], desc: 'Простора зона відпочинку перед входом до басейну.' },
+      { id: 'wiz-pool-sauna', name: 'Приміщення з басейном та сауною Чаклуна G в будинку Чаклуна G', zone: DEFAULT_ZONES[0], desc: 'Критий преміальний басейн із приглушеним підсвічуванням.' },
+      { id: 'wiz-sauna', name: 'Сауна Чаклуна G в будинку Чаклуна G', zone: DEFAULT_ZONES[0], desc: 'Дерев’яна сауна з теплим атмосферним світлом.' },
+      { id: 'wiz-observatory', name: 'Обсерваторія (горищне приміщення) в будинку Чаклуна G', zone: DEFAULT_ZONES[0], desc: 'Горищна обсерваторія з телескопом, картами неба та панорамними вікнами.' },
+      { id: 'wiz-bedroom', name: 'Спальня Чаклуна G в будинку Чаклуна G', zone: DEFAULT_ZONES[0], desc: 'Приватна спальня в темних благородних тонах.' },
+      { id: 'wiz-garage', name: 'Гаражне приміщення в будинку Чаклуна G', zone: DEFAULT_ZONES[0], desc: 'Просторий гараж для спецтранспорту та Tesla Cyberbeast.' },
+      { id: 'wiz-office', name: 'Особистий кабінет Чаклуна G в будинку Чаклуна G', zone: DEFAULT_ZONES[0], desc: 'Головний робочий кабінет детектива-дослідника.' },
+      { id: 'wiz-library', name: 'Бібліотека Чаклуна G в будинку Чаклуна G', zone: DEFAULT_ZONES[0], desc: 'Старовинні фоліанти, манускрипти та архівні стелажі.' },
+      { id: 'wiz-vault', name: 'Сейф-сховище Чаклуна G в будинку Чаклуна G', zone: DEFAULT_ZONES[0], desc: 'Броньоване сховище для артефактів і секретних матеріалів.' },
+      { id: 'wiz-living', name: 'Гостинна Чаклуна G в будинку Чаклуна G', zone: DEFAULT_ZONES[0], desc: 'Центральна вітальня маєтку для зустрічей команди.' },
+      { id: 'wiz-conference', name: 'Зал для заходів та нарад закритого типу в будинку Чаклуна G', zone: DEFAULT_ZONES[0], desc: 'Закритий зал для стратегічних нарад і планування операцій.' },
+      { id: 'wiz-guest-1', name: 'Гостьова кімната 1 Чаклуна G в будинку Чаклуна G', zone: DEFAULT_ZONES[0], desc: 'Гостьові апартаменти №1.' },
+      { id: 'wiz-guest-2', name: 'Гостьова кімната 2 Чаклуна G в будинку Чаклуна G', zone: DEFAULT_ZONES[0], desc: 'Гостьові апартаменти №2.' },
+      { id: 'wiz-guest-3', name: 'Гостьова кімната 3 Чаклуна G в будинку Чаклуна G', zone: DEFAULT_ZONES[0], desc: 'Гостьові апартаменти №3.' },
+      { id: 'wiz-guest-4', name: 'Гостьова кімната 4 Чаклуна G в будинку Чаклуна G', zone: DEFAULT_ZONES[0], desc: 'Гостьові апартаменти №4.' },
+      { id: 'wiz-guest-5', name: 'Гостьова кімната 5 Чаклуна G в будинку Чаклуна G', zone: DEFAULT_ZONES[0], desc: 'Гостьові апартаменти №5.' },
+      { id: 'wiz-entrance-hall', name: 'Вхідний хол в будинку Чаклуна G', zone: DEFAULT_ZONES[0], desc: 'Парадний вхідний хол із класичним декором.' },
+
+      // Zone 2: Територія біля будинку Чаклуна G (4)
+      { id: 'ext-yard', name: "Подвір'я та двір біля будинку Чаклуна G", zone: DEFAULT_ZONES[1], desc: 'Прибудинкова територія в горах Закарпаття.' },
+      { id: 'ext-parking', name: 'Парковка біля будинку Чаклуна G', zone: DEFAULT_ZONES[1], desc: 'Майданчик для автомобілів та мотоциклів.' },
+      { id: 'ext-sport', name: 'Спортивна площадка біля будинку Чаклуна G', zone: DEFAULT_ZONES[1], desc: 'Відкрита тренувальна зона.' },
+      { id: 'ext-terrace', name: 'Тераса з альтанкою біля будинку Чаклуна G', zone: DEFAULT_ZONES[1], desc: 'Панорамна тераса для вечірніх розмов.' },
+
+      // Zone 3: Локації Професора (3)
+      { id: 'prof-office', name: 'Кабінет Професора', zone: DEFAULT_ZONES[2], desc: 'Науково-дослідницький кабінет Професора.' },
+      { id: 'prof-conf-entry', name: 'Вхід в конференц-залу Професора', zone: DEFAULT_ZONES[2], desc: 'Фойє перед конференц-залою.' },
+      { id: 'prof-conf-hall', name: 'Конференц-зала Професора', zone: DEFAULT_ZONES[2], desc: 'Велика аудиторія для презентацій та симпозіумів.' },
+
+      // Zone 4: Підземний готельний диско-клуб Дівчини Ді (6)
+      { id: 'club-main', name: 'Підземний готельний диско-клуб бункерного типу Дівчини Ді', zone: DEFAULT_ZONES[3], desc: 'Головний неоновий танцпол, DJ-сцена та преміум-бар.' },
+      { id: 'club-room-1', name: 'Приміщення 1 клубу Ді', zone: DEFAULT_ZONES[3], desc: 'VIP-кімната / зона клубу №1.' },
+      { id: 'club-room-2', name: 'Приміщення 2 клубу Ді', zone: DEFAULT_ZONES[3], desc: 'Готельний номер / зона клубу №2.' },
+      { id: 'club-room-3', name: 'Приміщення 3 клубу Ді', zone: DEFAULT_ZONES[3], desc: 'Приміщення клубу №3.' },
+      { id: 'club-room-4', name: 'Приміщення 4 клубу Ді', zone: DEFAULT_ZONES[3], desc: 'Приміщення клубу №4.' },
+      { id: 'club-room-5', name: 'Приміщення 5 клубу Ді', zone: DEFAULT_ZONES[3], desc: 'Приміщення клубу №5.' },
+
+      // Zone 5: Бункер Фраса (4)
+      { id: 'fras-entry', name: 'Бункер Фраса — територія біля входу', zone: DEFAULT_ZONES[4], desc: 'Замаскований підхід до бункера.' },
+      { id: 'fras-room-1', name: 'Бункер Фраса — приміщення 1', zone: DEFAULT_ZONES[4], desc: 'Внутрішній відсік бункера №1.' },
+      { id: 'fras-room-2', name: 'Бункер Фраса — приміщення 2', zone: DEFAULT_ZONES[4], desc: 'Внутрішній відсік бункера №2.' },
+      { id: 'fras-room-3', name: 'Бункер Фраса — приміщення 3', zone: DEFAULT_ZONES[4], desc: 'Внутрішній відсік бункера №3.' },
+
+      // Zone 6: Підземний палац Босора (12)
+      { id: 'bosor-entry', name: 'Підземний палац Босора — територія біля входу', zone: DEFAULT_ZONES[5], desc: 'Кам’яна брама у скелі посеред осіннього карпатського лісу.' },
+      { id: 'bosor-hall', name: 'Підземний палац Босора — хол біля входу', zone: DEFAULT_ZONES[5], desc: 'Величний готичний вхідний хол.' },
+      { id: 'bosor-corridor', name: 'Підземний палац Босора — коридор', zone: DEFAULT_ZONES[5], desc: 'Мармуровий коридор із лицарськими обладунками та живими портретами.' },
+      { id: 'bosor-act-hall', name: 'Підземний палац Босора — актова зала 1', zone: DEFAULT_ZONES[5], desc: 'Двоярусна бальна зала привидів і міфічної ради.' },
+      { id: 'bosor-guest-1', name: 'Підземний палац Босора — зала для гостей 1', zone: DEFAULT_ZONES[5], desc: 'Гостьова зала палацу №1.' },
+      { id: 'bosor-guest-2', name: 'Підземний палац Босора — зала для гостей 2', zone: DEFAULT_ZONES[5], desc: 'Гостьова зала палацу №2.' },
+      { id: 'bosor-guest-3', name: 'Підземний палац Босора — зала для гостей 3', zone: DEFAULT_ZONES[5], desc: 'Гостьова зала палацу №3.' },
+      { id: 'bosor-library', name: 'Підземний палац Босора — бібліотека', zone: DEFAULT_ZONES[5], desc: 'Прадавня підземна бібліотека.' },
+      { id: 'bosor-room-1', name: 'Підземний палац Босора — приміщення 1', zone: DEFAULT_ZONES[5], desc: 'Таємна кімната палацу №1.' },
+      { id: 'bosor-room-2', name: 'Підземний палац Босора — приміщення 2', zone: DEFAULT_ZONES[5], desc: 'Таємна кімната палацу №2.' },
+      { id: 'bosor-room-3', name: 'Підземний палац Босора — приміщення 3', zone: DEFAULT_ZONES[5], desc: 'Таємна кімната палацу №3.' },
+      { id: 'bosor-room-4', name: 'Підземний палац Босора — приміщення 4', zone: DEFAULT_ZONES[5], desc: 'Таємна кімната палацу №4.' }
+    ];
+
+    const STORAGE_KEY = 'relyef_tv_virtual_stage_v1';
+    const sessionAssets = new Map(); // Stores runtime & IndexedDB saved File/Blob assets per location id
+
+    // =========================================================================
+    // INDEXEDDB AUTO-SAVE FOR 360° PANORAMAS & 3D MODELS
+    // =========================================================================
+    const DB_NAME = 'relyef_tv_assets_db';
+    const DB_STORE = 'assets';
+
+    function openAssetDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(DB_STORE)) {
+            db.createObjectStore(DB_STORE, { keyPath: 'id' });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function saveAssetToDB(locationId, type, file) {
+      try {
+        const db = await openAssetDB();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(DB_STORE, 'readwrite');
+          tx.objectStore(DB_STORE).put({ id: locationId, type, name: file.name, blob: file });
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => reject(tx.error);
+        });
+      } catch (e) {
+        console.warn('IndexedDB save error:', e);
+      }
+    }
+
+    async function loadAllAssetsFromDB() {
+      try {
+        const db = await openAssetDB();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(DB_STORE, 'readonly');
+          const req = tx.objectStore(DB_STORE).getAll();
+          req.onsuccess = () => {
+            (req.result || []).forEach(item => {
+              if (item && item.id && item.blob) {
+                const f = item.blob instanceof File ? item.blob : new File([item.blob], item.name || (item.id + '.jpg'), { type: item.blob.type });
+                sessionAssets.set(item.id, { type: item.type || '360°', file: f });
+              }
+            });
+            resolve();
+          };
+          req.onerror = () => reject(req.error);
+        });
+      } catch (e) {
+        console.warn('IndexedDB load error:', e);
+      }
+    }
+
+    async function findGitHubLocationUrl(locationId) {
+      const candidates = [
+        `./locations/${locationId}.jpg`,
+        `./locations/${locationId}.jpeg`,
+        `./locations/${locationId}.png`
+      ];
+      for (const url of candidates) {
+        try {
+          const res = await fetch(url, { method: 'HEAD' });
+          if (res.ok) return url;
+        } catch (e) {}
+      }
+      return null;
+    }
+
+    function loadPanoramaFromUrl(url, label) {
+      const texLoader = new THREE.TextureLoader();
+      texLoader.load(url, (tex) => {
+        clearCurrentScene();
+        tex.colorSpace = THREE.SRGBColorSpace;
+        const sphere = new THREE.Mesh(
+          new THREE.SphereGeometry(30, 64, 40),
+          new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide })
+        );
+        sphere.scale.x = -1;
+        currentSceneGroup.add(sphere);
+        isPanoramaMode = true;
+        document.getElementById('empty-stage-banner').classList.add('hidden');
+        camState.pos.set(0, 0, 0);
+        camState.yaw = 0; camState.pitch = 0;
+        applyCameraImmediate();
+        if (label) showToast(label);
+      });
+    }
+
+    // =========================================================================
+    // GITHUB API AUTO-PUBLISH & ADMIN ACCESS CONTROL
+    // =========================================================================
+    const ADMIN_TOKEN_KEY = 'relyef_tv_gh_token';
+    const ADMIN_REPO_KEY = 'relyef_tv_gh_repo';
+
+    function getAdminToken() { return localStorage.getItem(ADMIN_TOKEN_KEY) || ''; }
+    function getAdminRepo() { return localStorage.getItem(ADMIN_REPO_KEY) || 'chaklun-g/relyef-virtual-set'; }
+    function isAdmin() { return !!getAdminToken(); }
+
+    function applyAdminUI() {
+      const active = isAdmin();
+      document.querySelectorAll('.admin-only').forEach(el => {
+        el.classList.toggle('hidden', !active);
+      });
+      const lockIcon = document.getElementById('admin-lock-icon');
+      const lockText = document.getElementById('admin-lock-text');
+      const btnAdmin = document.getElementById('btn-admin-mode');
+      const emptyDesc = document.getElementById('empty-stage-desc');
+      if (lockIcon) lockIcon.textContent = active ? '🔓' : '🔒';
+      if (lockText) lockText.textContent = active ? 'Адмін (Увімк.)' : 'Адмін';
+      if (btnAdmin) {
+        btnAdmin.classList.toggle('border-emerald-500/50', active);
+        btnAdmin.classList.toggle('text-emerald-400', active);
+      }
+      if (emptyDesc) {
+        emptyDesc.textContent = active
+          ? 'Перетягніть сюди 360° панораму (.jpg/.png) або натисніть кнопку нижче — файл автоматично опублікується для всіх.'
+          : '360° панорама для цієї локації ще не завантажена адміністратором студії.';
+      }
+    }
+
+    window.openAdminModal = () => {
+      document.getElementById('input-gh-repo').value = getAdminRepo();
+      document.getElementById('input-gh-token').value = getAdminToken();
+      const active = isAdmin();
+      document.getElementById('admin-status-box').classList.toggle('hidden', !active);
+      document.getElementById('btn-admin-logout').classList.toggle('hidden', !active);
+      document.getElementById('modal-admin').classList.remove('hidden');
+    };
+
+    window.saveAdminToken = async () => {
+      const token = document.getElementById('input-gh-token').value.trim();
+      const repo = document.getElementById('input-gh-repo').value.trim() || 'chaklun-g/relyef-virtual-set';
+      if (!token) {
+        showToast('Введіть ключ доступу (GitHub Token).');
+        return;
+      }
+      showToast('Перевірка ключа доступу...');
+      try {
+        const res = await fetch(`https://api.github.com/repos/${repo}`, {
+          headers: { 'Authorization': `Bearer ${token}`, 'Accept': 'application/vnd.github+json' }
+        });
+        if (!res.ok) {
+          showToast('❌ Невірний ключ або немає доступу до репозиторію.');
+          return;
+        }
+        localStorage.setItem(ADMIN_TOKEN_KEY, token);
+        localStorage.setItem(ADMIN_REPO_KEY, repo);
+        applyAdminUI();
+        window.closeModal('modal-admin');
+        showToast('🔓 Режим адміністратора активовано!');
+      } catch (e) {
+        showToast('❌ Помилка з’єднання з GitHub.');
+      }
+    };
+
+    window.logoutAdmin = () => {
+      localStorage.removeItem(ADMIN_TOKEN_KEY);
+      applyAdminUI();
+      window.closeModal('modal-admin');
+      showToast('🔒 Ви вийшли з режиму адміністратора.');
+    };
+
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result.split(',')[1]);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function utf8ToBase64(str) {
+      return btoa(unescape(encodeURIComponent(str)));
+    }
+
+    async function pushFileToGitHub(path, base64Content, commitMsg) {
+      const token = getAdminToken();
+      const repo = getAdminRepo();
+      if (!token) return false;
+      const apiUrl = `https://api.github.com/repos/${repo}/contents/${path}`;
+      const headers = {
+        'Authorization': `Bearer ${token}`,
+        'Accept': 'application/vnd.github+json',
+        'Content-Type': 'application/json'
+      };
+      let sha = undefined;
+      try {
+        const check = await fetch(apiUrl, { headers });
+        if (check.ok) {
+          const data = await check.json();
+          sha = data.sha;
+        }
+      } catch (e) {}
+
+      const body = { message: commitMsg, content: base64Content };
+      if (sha) body.sha = sha;
+
+      const putRes = await fetch(apiUrl, {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify(body)
+      });
+      return putRes.ok;
+    }
+
+    async function syncCatalogToGitHub() {
+      if (!isAdmin()) return;
+      const payload = JSON.stringify({
+        locations: state.locations,
+        customPresets: state.customPresets
+      }, null, 2);
+      await pushFileToGitHub('locations/catalog.json', utf8ToBase64(payload), 'Update RELYEF TV locations catalog');
+    }
+
+    async function loadSharedCatalogFromGitHub() {
+      try {
+        const res = await fetch(`./locations/catalog.json?t=${Date.now()}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data.locations) && data.locations.length) {
+            state.locations = data.locations;
+            state.customPresets = data.customPresets || state.customPresets;
+            renderHub();
+          }
+        }
+      } catch (e) {}
+    }
+
+    let state = {
+      locations: [],
+      activeZone: 'ALL',
+      search: '',
+      currentLocationId: null,
+      customPresets: {} // { locationId: [ { name, pos, yaw, pitch, focal } ] }
+    };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state.locations = Array.isArray(parsed.locations) && parsed.locations.length ? parsed.locations : [...DEFAULT_LOCATIONS];
+          state.customPresets = parsed.customPresets || {};
+        } else {
+          state.locations = [...DEFAULT_LOCATIONS];
+        }
+      } catch (e) {
+        state.locations = [...DEFAULT_LOCATIONS];
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          locations: state.locations,
+          customPresets: state.customPresets
+        }));
+      } catch (e) {
+        console.warn('LocalStorage save error:', e);
+      }
+    }
+
+    // =========================================================================
+    // 2. TOAST & MODAL HELPERS
+    // =========================================================================
+    let toastTimer = null;
+    function showToast(msg, duration = 3000) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden', 'toast-anim');
+      void el.offsetWidth;
+      el.classList.add('toast-anim');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), duration);
+    }
+
+    window.closeModal = (id) => document.getElementById(id).classList.add('hidden');
+
+    // =========================================================================
+    // 3. LOCATION HUB UI RENDERING
+    // =========================================================================
+    function getUniqueZones() {
+      const set = new Set(DEFAULT_ZONES);
+      state.locations.forEach(l => set.add(l.zone));
+      return Array.from(set);
+    }
+
+    function renderHub() {
+      const zones = getUniqueZones();
+
+      // Stats
+      document.getElementById('stat-total').textContent = state.locations.length;
+      const readyCount = state.locations.filter(l => l.builtin || sessionAssets.has(l.id)).length;
+      document.getElementById('stat-ready').textContent = readyCount;
+
+      // Zone Tabs
+      const tabsEl = document.getElementById('zone-tabs');
+      tabsEl.innerHTML = '';
+      const allZones = ['ALL', ...zones];
+      allZones.forEach(z => {
+        const btn = document.createElement('button');
+        const isActive = state.activeZone === z;
+        btn.className = `shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-medium border transition ${
+          isActive
+            ? 'bg-gold text-obsidian border-gold font-bold'
+            : 'bg-charcoal text-gray-300 border-borderDark hover:border-gold/50'
+        }`;
+        btn.textContent = z === 'ALL' ? `Усі зони (${state.locations.length})` : z;
+        btn.onclick = () => { state.activeZone = z; renderHub(); };
+        tabsEl.appendChild(btn);
+      });
+
+      // Populate Zone Select in Add Modal
+      const sel = document.getElementById('input-loc-zone');
+      sel.innerHTML = zones.map(z => `<option value="${z}">${z}</option>`).join('') + `<option value="__NEW__">+ Створити нову зону...</option>`;
+
+      // Filter locations
+      const q = state.search.trim().toLowerCase();
+      const filtered = state.locations.filter(loc => {
+        const matchZone = state.activeZone === 'ALL' || loc.zone === state.activeZone;
+        const matchQuery = !q || loc.name.toLowerCase().includes(q) || loc.zone.toLowerCase().includes(q) || (loc.desc || '').toLowerCase().includes(q);
+        return matchZone && matchQuery;
+      });
+
+      // Group by zone
+      const container = document.getElementById('locations-container');
+      container.innerHTML = '';
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="text-center py-16 text-gray-500 text-sm">Локацій за вашим запитом не знайдено.</div>`;
+        return;
+      }
+
+      const grouped = new Map();
+      filtered.forEach(loc => {
+        if (!grouped.has(loc.zone)) grouped.set(loc.zone, []);
+        grouped.get(loc.zone).push(loc);
+      });
+
+      grouped.forEach((locs, zoneName) => {
+        const section = document.createElement('section');
+        section.innerHTML = `
+          <div class="flex items-center justify-between mb-3.5">
+            <h3 class="text-sm sm:text-base font-bold text-goldLight tracking-wide flex items-center gap-2">
+              <span class="w-1.5 h-4 rounded-full bg-gold inline-block"></span>
+              ${zoneName}
+            </h3>
+            <span class="text-xs text-gray-500">${locs.length} лок.</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            ${locs.map(loc => {
+              const hasAsset = sessionAssets.has(loc.id) || loc.hasPanorama;
+              const badge = loc.builtin
+                ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">🟢 3D / 360° готова</span>`
+                : hasAsset
+                  ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">🟢 360° готова</span>`
+                  : loc.custom
+                    ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-gold/15 text-goldLight border border-gold/30">✨ Власна</span>`
+                    : `<span class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-panel text-gray-400 border border-borderDark">📦 Завантажити .GLB / 360°</span>`;
+
+              return `
+                <div onclick="window.openLocation('${loc.id}')"
+                  class="group cursor-pointer rounded-2xl bg-charcoal hover:bg-panel border ${loc.builtin ? 'border-gold/40' : 'border-borderDark'} hover:border-gold p-4 transition-all duration-200 flex flex-col justify-between gap-3">
+                  <div>
+                    <div class="flex items-start justify-between gap-2 mb-2">
+                      ${badge}
+                      <span class="text-xs text-gray-500 group-hover:text-gold transition">360° →</span>
+                    </div>
+                    <h4 class="text-sm font-semibold text-white group-hover:text-goldLight transition leading-snug">${loc.name}</h4>
+                    <p class="text-xs text-gray-400 mt-1.5 line-clamp-2">${loc.desc || 'Готово до завантаження 3D-моделі або 360° панорами.'}</p>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+        container.appendChild(section);
+      });
+    }
+
+    // =========================================================================
+    // 4. THREE.JS 3D STUDIO ENGINE
+    // =========================================================================
+    let renderer, scene, camera, animId;
+    let isViewerOpen = false;
+    let currentSceneGroup = null;
+    let sceneLights = {};
+    let monitorMaterials = [];
+    let isPanoramaMode = false;
+    let roomBounds = null; // { minX, maxX, minZ, maxZ }
+
+    // Camera state (Euler YXZ for smooth 360° yaw/pitch without gimbal lock)
+    const camState = {
+      pos: new THREE.Vector3(-2.6, 1.55, 2.3),
+      yaw: -0.65,
+      pitch: -0.04,
+      focal: 35,
+      targetPos: null,
+      targetYaw: null,
+      targetPitch: null,
+      targetFocal: null,
+      lerping: false
+    };
+
+    const keysPressed = { w: false, a: false, s: false, d: false, q: false, e: false };
+    let isDraggingLeft = false;
+    let isDraggingRight = false;
+    let lastPointer = { x: 0, y: 0 };
+
+    // Default Camera Presets for "Кабінет Ді"
+    const DEE_OFFICE_PRESETS = [
+      { name: '1. Вхідні двері', pos: [0.6, 1.55, 2.4], yaw: 1.05, pitch: -0.03, focal: 35 },
+      { name: '2. Робоче місце (OSINT)', pos: [-2.4, 1.50, 1.4], yaw: -0.68, pitch: -0.06, focal: 35 },
+      { name: '3. Загальний план столу', pos: [-1.1, 1.48, 2.2], yaw: -0.15, pitch: -0.05, focal: 28 },
+      { name: '4. Зона дивану', pos: [-0.8, 1.48, 1.6], yaw: -0.95, pitch: -0.05, focal: 32 },
+      { name: '5. Панорама спальні й стелажів', pos: [-0.2, 1.55, 2.3], yaw: -1.18, pitch: -0.02, focal: 28 }
+    ];
+
+    function initThree() {
+      const container = document.getElementById('canvas-container');
+      renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.15;
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      container.appendChild(renderer.domElement);
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0b0c10);
+
+      camera = new THREE.PerspectiveCamera(focalToFov(35), container.clientWidth / container.clientHeight, 0.08, 150);
+      camera.rotation.order = 'YXZ';
+
+      setupViewerEvents(container);
+      window.addEventListener('resize', onWindowResize);
+    }
+
+    function focalToFov(focalMm) {
+      // Standard 35mm full-frame sensor height = 24mm
+      return THREE.MathUtils.radToDeg(2 * Math.atan(24 / (2 * focalMm)));
+    }
+
+    function onWindowResize() {
+      if (!renderer || !camera) return;
+      const container = document.getElementById('canvas-container');
+      const w = container.clientWidth || window.innerWidth;
+      const h = container.clientHeight || window.innerHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+
+    function clearCurrentScene() {
+      if (currentSceneGroup) {
+        scene.remove(currentSceneGroup);
+        currentSceneGroup.traverse(obj => {
+          if (obj.geometry) obj.geometry.dispose();
+          if (obj.material) {
+            if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
+            else obj.material.dispose();
+          }
+        });
+      }
+      currentSceneGroup = new THREE.Group();
+      scene.add(currentSceneGroup);
+      sceneLights = {};
+      monitorMaterials = [];
+      isPanoramaMode = false;
+      roomBounds = null;
+    }
+
+    // =========================================================================
+    // 5. PROCEDURAL TEXTURES FOR DEE'S OFFICE
+    // =========================================================================
+    function createOakFloorTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#5c3d28';
+      ctx.fillRect(0, 0, 512, 512);
+      const planks = 8;
+      const ph = 512 / planks;
+      for (let i = 0; i < planks; i++) {
+        const shade = 75 + Math.floor(Math.sin(i * 2.1) * 14);
+        ctx.fillStyle = `rgb(${shade + 24}, ${shade - 4}, ${shade - 26})`;
+        ctx.fillRect(0, i * ph + 1, 512, ph - 2);
+        // Wood grain lines
+        ctx.strokeStyle = 'rgba(35, 20, 10, 0.18)';
+        ctx.lineWidth = 1;
+        for (let g = 0; g < 6; g++) {
+          ctx.beginPath();
+          ctx.moveTo(0, i * ph + (g + 1) * (ph / 7));
+          ctx.bezierCurveTo(170, i * ph + g * 8, 340, i * ph + ph - g * 6, 512, i * ph + (g + 1) * (ph / 7));
+          ctx.stroke();
+        }
+        // Plank joint
+        const jx = ((i * 173) % 420) + 40;
+        ctx.fillStyle = '#2d1c11';
+        ctx.fillRect(jx, i * ph, 2, ph);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(5, 4);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createWalnutPanelTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#3b261a';
+      ctx.fillRect(0, 0, 512, 512);
+      const panels = 4;
+      const pw = 512 / panels;
+      for (let i = 0; i < panels; i++) {
+        const grad = ctx.createLinearGradient(i * pw, 0, (i + 1) * pw, 0);
+        grad.addColorStop(0, '#362217');
+        grad.addColorStop(0.5, '#472e20');
+        grad.addColorStop(1, '#311f15');
+        ctx.fillStyle = grad;
+        ctx.fillRect(i * pw + 2, 0, pw - 4, 512);
+        // Subtle vertical wood grain
+        ctx.strokeStyle = 'rgba(20, 10, 5, 0.22)';
+        for (let g = 0; g < 10; g++) {
+          ctx.beginPath();
+          ctx.moveTo(i * pw + 6 + g * 11, 0);
+          ctx.lineTo(i * pw + 6 + g * 11, 512);
+          ctx.stroke();
+        }
+        // Seam groove
+        ctx.fillStyle = '#1b100a';
+        ctx.fillRect(i * pw, 0, 3, 512);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(3, 1);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createRugTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#a8a39b';
+      ctx.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 60; i++) {
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(120,115,108,0.22)' : 'rgba(215,210,202,0.25)';
+        ctx.beginPath();
+        ctx.ellipse((i * 83) % 512, (i * 137) % 512, 50 + (i % 60), 30 + (i % 40), i * 0.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Subtle border
+      ctx.strokeStyle = 'rgba(80,75,70,0.35)';
+      ctx.lineWidth = 10;
+      ctx.strokeRect(12, 12, 488, 488);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createMonitorTexture(type) {
+      const c = document.createElement('canvas');
+      c.width = 640; c.height = 360;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#0e141b';
+      ctx.fillRect(0, 0, 640, 360);
+
+      // Top Header Bar
+      ctx.fillStyle = '#18222f';
+      ctx.fillRect(0, 0, 640, 36);
+      ctx.font = 'bold 20px Inter, sans-serif';
+      ctx.textAlign = 'center';
+
+      if (type === 'MALTEGO') {
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillText('MALTEGO', 320, 25);
+        // Sidebars
+        ctx.fillStyle = '#131b24';
+        ctx.fillRect(0, 36, 110, 324);
+        ctx.fillRect(530, 36, 110, 324);
+        // Radial OSINT Graph
+        const cx = 320, cy = 200;
+        const rings = [65, 115];
+        rings.forEach((r, ri) => {
+          const count = ri === 0 ? 10 : 18;
+          for (let i = 0; i < count; i++) {
+            const a = (i / count) * Math.PI * 2;
+            const nx = cx + Math.cos(a) * r;
+            const ny = cy + Math.sin(a) * (r * 0.82);
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(nx, ny); ctx.stroke();
+            ctx.fillStyle = i % 3 === 0 ? '#f59e0b' : (i % 2 === 0 ? '#38bdf8' : '#34d399');
+            ctx.beginPath(); ctx.arc(nx, ny, ri === 0 ? 6 : 4.5, 0, Math.PI * 2); ctx.fill();
+          }
+        });
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath(); ctx.arc(cx, cy, 12, 0, Math.PI * 2); ctx.fill();
+      } else if (type === 'SHODAN') {
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillText('SHODAN', 320, 25);
+        // Simplified glowing world map silhouettes
+        ctx.fillStyle = '#1e3a4c';
+        const blobs = [[160,130,75,40],[200,225,40,55],[340,120,65,35],[360,205,45,55],[460,145,80,45],[510,255,45,28]];
+        blobs.forEach(([x,y,rx,ry]) => {
+          ctx.beginPath(); ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2); ctx.fill();
+        });
+        // Server nodes
+        for (let i = 0; i < 36; i++) {
+          const x = 110 + ((i * 67) % 440);
+          const y = 90 + ((i * 43) % 190);
+          ctx.fillStyle = i % 4 === 0 ? '#f59e0b' : '#22c55e';
+          ctx.beginPath(); ctx.arc(x, y, 3.2, 0, Math.PI * 2); ctx.fill();
+        }
+        // Bottom telemetry bars
+        ctx.fillStyle = '#131b24';
+        ctx.fillRect(0, 295, 640, 65);
+        for (let i = 0; i < 20; i++) {
+          ctx.fillStyle = '#10b981';
+          const h = 10 + ((i * 19) % 36);
+          ctx.fillRect(30 + i * 29, 348 - h, 18, h);
+        }
+      } else {
+        ctx.fillStyle = '#60a5fa';
+        ctx.fillText('SPIDERFOOT', 320, 25);
+        // List rows
+        for (let i = 0; i < 9; i++) {
+          ctx.fillStyle = i % 2 === 0 ? '#16202b' : '#111922';
+          ctx.fillRect(24, 52 + i * 19, 592, 15);
+          ctx.fillStyle = '#38bdf8';
+          ctx.fillRect(34, 56 + i * 19, 90 + (i * 23) % 140, 6);
+          ctx.fillStyle = '#94a3b8';
+          ctx.fillRect(320, 56 + i * 19, 180, 6);
+        }
+        // Donut charts at bottom
+        [[180, 290, '#38bdf8', '#f59e0b'], [460, 290, '#10b981', '#a855f7']].forEach(([cx, cy, c1, c2]) => {
+          ctx.lineWidth = 14;
+          ctx.strokeStyle = c1;
+          ctx.beginPath(); ctx.arc(cx, cy, 36, 0, Math.PI * 1.35); ctx.stroke();
+          ctx.strokeStyle = c2;
+          ctx.beginPath(); ctx.arc(cx, cy, 36, Math.PI * 1.35, Math.PI * 2); ctx.stroke();
+        });
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createPaintingTexture(seed) {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 320;
+      const ctx = c.getContext('2d');
+      const palettes = [
+        ['#d9c5a0', '#8c7051', '#3b4a54', '#1d2228'],
+        ['#e3d5ba', '#b89463', '#6e5842', '#2b2520'],
+        ['#d4cfc5', '#9c8b78', '#524942', '#26211e'],
+        ['#b8b0a4', '#6d6259', '#38322e', '#1a1715']
+      ];
+      const pal = palettes[seed % palettes.length];
+      const grad = ctx.createLinearGradient(0, 0, 0, 320);
+      grad.addColorStop(0, pal[0]);
+      grad.addColorStop(0.55, pal[1]);
+      grad.addColorStop(0.8, pal[2]);
+      grad.addColorStop(1, pal[3]);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 256, 320);
+      // Atmospheric brush strokes
+      for (let i = 0; i < 18; i++) {
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(255,245,230,0.16)' : 'rgba(20,15,10,0.22)';
+        ctx.beginPath();
+        ctx.ellipse((i * 47 + seed * 31) % 256, 80 + (i * 29) % 200, 45, 22, (i * 0.3), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // =========================================================================
+    // 6. BUILD DETAILED 3D SCENE: "КАБІНЕТ ДІ В БУДИНКУ ЧАКЛУНА G"
+    // =========================================================================
+    function buildDeeOfficeScene() {
+      clearCurrentScene();
+      const g = currentSceneGroup;
+      const W = 9.0, D = 7.5, H = 3.2;
+      roomBounds = { minX: -W/2 + 0.55, maxX: W/2 - 0.55, minZ: -D/2 + 0.55, maxZ: D/2 - 0.55 };
+
+      const oakTex = createOakFloorTexture();
+      const walnutTex = createWalnutPanelTexture();
+      const rugTex = createRugTexture();
+
+      // Shared Materials
+      const matFloor = new THREE.MeshStandardMaterial({ map: oakTex, roughness: 0.42, metalness: 0.05 });
+      const matWalnut = new THREE.MeshStandardMaterial({ map: walnutTex, roughness: 0.55, metalness: 0.05 });
+      const matWalnutDark = new THREE.MeshStandardMaterial({ color: 0x2c1b12, roughness: 0.5, metalness: 0.08 });
+      const matCream = new THREE.MeshStandardMaterial({ color: 0xe6dfd3, roughness: 0.75 });
+      const matCeiling = new THREE.MeshStandardMaterial({ color: 0xeee9e0, roughness: 0.85 });
+      const matMetalBlack = new THREE.MeshStandardMaterial({ color: 0x15171c, roughness: 0.35, metalness: 0.75 });
+      const matLeather = new THREE.MeshStandardMaterial({ color: 0x1a1c20, roughness: 0.45, metalness: 0.1 });
+      const matVelvet = new THREE.MeshStandardMaterial({ color: 0x6b2626, roughness: 0.88, metalness: 0.02 });
+      const matGold = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.28, metalness: 0.85 });
+      const matGlass = new THREE.MeshStandardMaterial({ color: 0x1e242b, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.55 });
+
+      const addBox = (w, h, d, mat, x, y, z, shadow = true) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+        m.position.set(x, y, z);
+        if (shadow) { m.castShadow = true; m.receiveShadow = true; }
+        g.add(m);
+        return m;
+      };
+
+      // --- FLOOR & CEILING ---
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), matFloor);
+      floor.rotation.x = -Math.PI / 2;
+      floor.receiveShadow = true;
+      g.add(floor);
+
+      const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(W, D), matCeiling);
+      ceiling.rotation.x = Math.PI / 2;
+      ceiling.position.y = H;
+      g.add(ceiling);
+
+      // Two Area Rugs (Workstation + Lounge)
+      const matRug = new THREE.MeshStandardMaterial({ map: rugTex, roughness: 0.95 });
+      addBox(3.6, 0.015, 2.7, matRug, -1.6, 0.008, -0.4, false);
+      addBox(3.2, 0.015, 2.8, matRug, 1.9, 0.008, 0.5, false);
+
+      // --- WALLS ---
+      // Back Wall (z = -D/2): Dark walnut + Cream classic molding behind workstation
+      addBox(W, H, 0.12, matWalnut, 0, H/2, -D/2);
+      // Cream accent panel behind desk
+      addBox(3.1, 2.7, 0.05, matCream, -1.5, 1.6, -D/2 + 0.07);
+      // Decorative molding frame on cream panel
+      addBox(2.7, 0.05, 0.07, matCream, -1.5, 2.75, -D/2 + 0.09);
+      addBox(2.7, 0.05, 0.07, matCream, -1.5, 0.95, -D/2 + 0.09);
+      addBox(0.05, 1.8, 0.07, matCream, -2.85, 1.85, -D/2 + 0.09);
+      addBox(0.05, 1.8, 0.07, matCream, -0.15, 1.85, -D/2 + 0.09);
+
+      // Front Wall (z = +D/2)
+      addBox(W, H, 0.12, matWalnut, 0, H/2, D/2);
+
+      // Left Wall (x = -W/2) with open entrance door revealing bright white hallway
+      addBox(0.12, H, 2.8, matWalnut, -W/2, H/2, -D/2 + 1.4);
+      addBox(0.12, H, 2.9, matWalnut, -W/2, H/2, D/2 - 1.45);
+      addBox(0.12, 0.85, 1.8, matWalnut, -W/2, H - 0.425, 0.0);
+      // Slightly ajar wooden entrance door
+      const door = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.35, 1.05), matWalnutDark);
+      door.position.set(-W/2 + 0.45, 1.18, -0.35);
+      door.rotation.y = 0.85;
+      door.castShadow = true;
+      g.add(door);
+      // Bright classic white corridor outside left door
+      addBox(2.2, H, 3.0, matCream, -W/2 - 1.15, H/2, 0, false);
+      const hallLight = new THREE.PointLight(0xfff5e4, 2.2, 6);
+      hallLight.position.set(-W/2 - 0.8, 2.5, 0);
+      g.add(hallLight);
+
+      // Right Wall (x = +W/2) with open doorway to dim cozy bedroom + built-in display niches
+      addBox(0.12, H, 3.4, matWalnut, W/2, H/2, -D/2 + 1.7);
+      addBox(0.12, H, 2.6, matWalnut, W/2, H/2, D/2 - 1.3);
+      addBox(0.12, 0.85, 1.5, matWalnut, W/2, H - 0.425, 0.4);
+      // Dimly lit bedroom glimpse behind right doorway
+      const matBedWall = new THREE.MeshStandardMaterial({ color: 0x242830, roughness: 0.85 });
+      addBox(2.8, H, 3.2, matBedWall, W/2 + 1.45, H/2, 0.4, false);
+      addBox(1.8, 0.55, 1.6, new THREE.MeshStandardMaterial({ color: 0xd1d5db, roughness: 0.9 }), W/2 + 1.5, 0.28, 0.4, false);
+      addBox(0.45, 0.16, 0.6, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), W/2 + 2.1, 0.62, 0.1, false);
+      addBox(0.45, 0.16, 0.6, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), W/2 + 2.1, 0.62, 0.7, false);
+      const bedLight = new THREE.PointLight(0xffb86c, 1.2, 5);
+      bedLight.position.set(W/2 + 1.6, 1.3, 1.3);
+      g.add(bedLight);
+
+      // Built-in LED horizontal display niches on far-right front wall
+      addBox(0.5, 3.0, 2.2, matWalnutDark, W/2 - 0.28, 1.5, 2.4);
+      const matLedWarm = new THREE.MeshStandardMaterial({ color: 0xffe4b5, emissive: 0xffc470, emissiveIntensity: 2.2 });
+      [1.25, 1.85].forEach(y => {
+        addBox(0.42, 0.04, 1.9, matWalnut, W/2 - 0.3, y, 2.4);
+        addBox(0.05, 0.03, 1.85, matLedWarm, W/2 - 0.14, y + 0.52, 2.4, false);
+      });
+      // Decorative black ring sculpture in niche
+      const ringDeco = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.035, 12, 24), matMetalBlack);
+      ringDeco.position.set(W/2 - 0.3, 1.44, 2.15);
+      ringDeco.rotation.y = Math.PI / 2;
+      g.add(ringDeco);
+
+      // Crown molding cornice & black track lighting rails
+      addBox(W, 0.08, 0.08, matCeiling, 0, H - 0.04, -D/2 + 0.08, false);
+      addBox(W, 0.08, 0.08, matCeiling, 0, H - 0.04, D/2 - 0.08, false);
+      addBox(6.8, 0.04, 0.05, matMetalBlack, 0, H - 0.03, -1.6, false);
+      addBox(6.8, 0.04, 0.05, matMetalBlack, 0, H - 0.03, 1.6, false);
+
+      // --- TWO DRAMATIC LED DOUBLE-RING CHANDELIERS ---
+      const matChandelierGlow = new THREE.MeshStandardMaterial({ color: 0xfff5dc, emissive: 0xffd28a, emissiveIntensity: 2.4 });
+      const createChandelier = (cx, cz) => {
+        const ch = new THREE.Group();
+        ch.position.set(cx, H - 0.55, cz);
+        const r1 = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.024, 14, 48), matChandelierGlow);
+        r1.rotation.x = Math.PI / 2;
+        r1.position.set(-0.1, 0.08, 0);
+        ch.add(r1);
+        const r2 = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.02, 14, 48), matChandelierGlow);
+        r2.rotation.x = Math.PI / 2 + 0.08;
+        r2.position.set(0.18, -0.08, 0.08);
+        ch.add(r2);
+        // Suspension wires
+        const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.55, 8), matGold);
+        wire.position.set(0, 0.28, 0);
+        ch.add(wire);
+        g.add(ch);
+      };
+      createChandelier(-1.6, -0.7);
+      createChandelier(1.8, 0.4);
+
+      // --- WORKSTATION ZONE (LEFT-CENTER) ---
+      const deskX = -1.6, deskZ = -0.9;
+      // Walnut tabletop + matte black frame legs + drawer pedestal
+      addBox(2.4, 0.07, 1.05, matWalnut, deskX, 0.76, deskZ);
+      addBox(0.06, 0.74, 0.98, matMetalBlack, deskX - 1.12, 0.37, deskZ);
+      addBox(0.06, 0.74, 0.98, matMetalBlack, deskX + 1.12, 0.37, deskZ);
+      addBox(0.46, 0.68, 0.62, matWalnutDark, deskX + 0.76, 0.36, deskZ + 0.05);
+
+      // Three Wide Flat-Screen OSINT Monitors (Maltego, Shodan, SpiderFoot)
+      const monData = [
+        { name: 'MALTEGO', dx: -0.76, dz: -0.22, rotY: 0.16 },
+        { name: 'SHODAN', dx: 0.0, dz: -0.28, rotY: 0.0 },
+        { name: 'SPIDERFOOT', dx: 0.76, dz: -0.22, rotY: -0.16 }
+      ];
+      monData.forEach(m => {
+        const mg = new THREE.Group();
+        mg.position.set(deskX + m.dx, 0.79, deskZ + m.dz);
+        mg.rotation.y = m.rotY;
+        // Stand
+        const stand = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.28, 0.06), matMetalBlack);
+        stand.position.y = 0.14; mg.add(stand);
+        const base = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.02, 0.2), matMetalBlack);
+        base.position.y = 0.01; mg.add(base);
+        // Bezel
+        const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.42, 0.03), matMetalBlack);
+        bezel.position.y = 0.38; bezel.castShadow = true; mg.add(bezel);
+        // Glowing Screen
+        const tex = createMonitorTexture(m.name);
+        const smat = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.85, roughness: 0.2 });
+        monitorMaterials.push(smat);
+        const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 0.38), smat);
+        screen.position.set(0, 0.38, 0.018);
+        mg.add(screen);
+        g.add(mg);
+      });
+
+      // Keyboard, Mouse, Glass of water
+      addBox(0.44, 0.02, 0.15, matMetalBlack, deskX - 0.05, 0.805, deskZ + 0.18, false);
+      addBox(0.07, 0.025, 0.11, matMetalBlack, deskX + 0.28, 0.805, deskZ + 0.18, false);
+      const waterGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.032, 0.11, 16), matGlass);
+      waterGlass.position.set(deskX + 0.62, 0.85, deskZ + 0.24);
+      g.add(waterGlass);
+
+      // Two Ergonomic Black Executive Office Chairs
+      const createOfficeChair = (cx, cz, rotY) => {
+        const ch = new THREE.Group();
+        ch.position.set(cx, 0, cz);
+        ch.rotation.y = rotY;
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.42, 10), matMetalBlack);
+        post.position.y = 0.24; ch.add(post);
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.34, 0.04, 5), matMetalBlack);
+        base.position.y = 0.06; ch.add(base);
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.09, 0.52), matLeather);
+        seat.position.y = 0.48; seat.castShadow = true; ch.add(seat);
+        const back = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.78, 0.09), matLeather);
+        back.position.set(0, 0.9, -0.24); back.rotation.x = -0.1; back.castShadow = true; ch.add(back);
+        [-0.29, 0.29].forEach(ax => {
+          const arm = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.34), matMetalBlack);
+          arm.position.set(ax, 0.68, -0.02); ch.add(arm);
+        });
+        g.add(ch);
+      };
+      createOfficeChair(deskX - 0.55, deskZ + 0.92, 2.75);
+      createOfficeChair(deskX + 1.38, deskZ + 0.72, -2.5);
+
+      // DJ Controller Deck on Wall Shelf behind Desk + Studio Speaker
+      addBox(1.15, 0.05, 0.38, matWalnutDark, deskX - 0.1, 1.55, -D/2 + 0.26);
+      addBox(0.82, 0.07, 0.32, matMetalBlack, deskX - 0.1, 1.61, -D/2 + 0.26);
+      [-0.24, 0.24].forEach(jx => {
+        const jog = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.03, 20), matGold);
+        jog.position.set(deskX - 0.1 + jx, 1.66, -D/2 + 0.26);
+        g.add(jog);
+      });
+      addBox(0.26, 0.36, 0.26, matMetalBlack, deskX + 0.82, 1.75, -D/2 + 0.26);
+
+      // Left Recessed Illuminated Shelving
+      addBox(0.85, 2.8, 0.42, matWalnutDark, -3.55, 1.4, -D/2 + 0.26);
+      [0.8, 1.4, 2.0, 2.55].forEach(sy => {
+        addBox(0.76, 0.04, 0.36, matWalnut, -3.55, sy, -D/2 + 0.26);
+        addBox(0.72, 0.025, 0.04, matLedWarm, -3.55, sy + 0.5, -D/2 + 0.12, false);
+      });
+
+      // Right Illuminated Glass Bar Cabinet + Wine Cooler
+      addBox(0.85, 2.8, 0.46, matWalnutDark, 0.35, 1.4, -D/2 + 0.28);
+      addBox(0.76, 1.85, 0.02, matGlass, 0.35, 1.85, -D/2 + 0.51, false);
+      [1.1, 1.55, 2.0, 2.45].forEach(by => {
+        addBox(0.74, 0.03, 0.38, matWalnut, 0.35, by, -D/2 + 0.28);
+        addBox(0.7, 0.025, 0.03, matLedWarm, 0.35, by + 0.38, -D/2 + 0.12, false);
+        // Bottles
+        for (let b = -2; b <= 2; b++) {
+          const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.035, 0.22, 10), matGold);
+          bottle.position.set(0.35 + b * 0.12, by + 0.12, -D/2 + 0.28);
+          g.add(bottle);
+        }
+      });
+
+      // --- LOUNGE ZONE (RIGHT SIDE) ---
+      // Burgundy Velvet L-Shaped Sectional Sofa
+      addBox(2.5, 0.44, 0.95, matVelvet, 2.25, 0.22, -1.55); // Back section
+      addBox(2.5, 0.52, 0.22, matVelvet, 2.25, 0.68, -1.92); // Backrest
+      addBox(0.95, 0.44, 1.95, matVelvet, 3.05, 0.22, -0.15); // Right wing
+      addBox(0.22, 0.52, 1.95, matVelvet, 3.42, 0.68, -0.15); // Right backrest
+      // Light beige accent pillow
+      const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.34, 0.12), matCream);
+      pillow.position.set(2.5, 0.6, -1.72);
+      pillow.rotation.set(-0.2, 0.15, 0.08);
+      g.add(pillow);
+
+      // Matching Burgundy Velvet Armchair
+      const armGroup = new THREE.Group();
+      armGroup.position.set(2.85, 0, 1.45);
+      armGroup.rotation.y = -2.35;
+      const aSeat = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.38, 0.78), matVelvet);
+      aSeat.position.y = 0.26; aSeat.castShadow = true; armGroup.add(aSeat);
+      const aBack = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.56, 0.18), matVelvet);
+      aBack.position.set(0, 0.62, -0.3); aBack.castShadow = true; armGroup.add(aBack);
+      g.add(armGroup);
+
+      // Low Dark Smoked-Glass Coffee Table + Art Books
+      addBox(0.95, 0.04, 0.95, matGlass, 1.85, 0.38, 0.2);
+      addBox(0.45, 0.36, 0.45, matMetalBlack, 1.85, 0.18, 0.2);
+      addBox(0.32, 0.04, 0.24, matCream, 1.72, 0.42, 0.15, false);
+
+      // Standing Floor Lamp in Corner behind Sofa
+      const lampPole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 1.55, 10), matGold);
+      lampPole.position.set(3.55, 0.78, -2.2);
+      g.add(lampPole);
+      const lampShadeMat = new THREE.MeshStandardMaterial({ color: 0xfff3d6, emissive: 0xffcc80, emissiveIntensity: 1.6 });
+      const lampShade = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.32, 20, 1, true), lampShadeMat);
+      lampShade.position.set(3.55, 1.62, -2.2);
+      g.add(lampShade);
+
+      // Four Gold-Framed Oil Paintings + Brass Picture Lights
+      const paintings = [
+        { x: 1.45, y: 1.85, z: -D/2 + 0.09, rotY: 0 },
+        { x: 2.95, y: 1.85, z: -D/2 + 0.09, rotY: 0 },
+        { x: W/2 - 0.09, y: 1.85, z: -2.25, rotY: -Math.PI / 2 },
+        { x: W/2 - 0.09, y: 1.85, z: -0.95, rotY: -Math.PI / 2 }
+      ];
+      paintings.forEach((p, idx) => {
+        const pg = new THREE.Group();
+        pg.position.set(p.x, p.y, p.z);
+        pg.rotation.y = p.rotY;
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.96, 0.04), matGold);
+        pg.add(frame);
+        const art = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.86), new THREE.MeshStandardMaterial({ map: createPaintingTexture(idx), roughness: 0.6 }));
+        art.position.z = 0.025;
+        pg.add(art);
+        // Picture light bar above painting
+        const pbar = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.03, 0.08), matGold);
+        pbar.position.set(0, 0.56, 0.06);
+        pg.add(pbar);
+        g.add(pg);
+      });
+
+      // --- LIGHTING RIG ---
+      const ambient = new THREE.HemisphereLight(0xfff5e6, 0x2a2018, 0.65);
+      g.add(ambient);
+
+      const chandelier1 = new THREE.PointLight(0xffe2b5, 2.4, 10, 1.5);
+      chandelier1.position.set(-1.6, 2.45, -0.7);
+      chandelier1.castShadow = true;
+      chandelier1.shadow.mapSize.set(1024, 1024);
+      g.add(chandelier1);
+
+      const chandelier2 = new THREE.PointLight(0xffe2b5, 2.2, 10, 1.5);
+      chandelier2.position.set(1.8, 2.45, 0.4);
+      chandelier2.castShadow = true;
+      chandelier2.shadow.mapSize.set(1024, 1024);
+      g.add(chandelier2);
+
+      const accentLight1 = new THREE.PointLight(0xffcc80, 1.4, 6);
+      accentLight1.position.set(0.35, 1.9, -2.9);
+      g.add(accentLight1);
+
+      const accentLight2 = new THREE.PointLight(0xffcc80, 1.2, 6);
+      accentLight2.position.set(2.4, 2.1, -2.8);
+      g.add(accentLight2);
+
+      const floorLampLight = new THREE.PointLight(0xffbe6b, 1.6, 5.5);
+      floorLampLight.position.set(3.45, 1.65, -2.1);
+      g.add(floorLampLight);
+
+      const monitorGlow = new THREE.PointLight(0x38bdf8, 0.9, 4.5);
+      monitorGlow.position.set(deskX, 1.25, deskZ + 0.2);
+      g.add(monitorGlow);
+
+      sceneLights = {
+        ambient,
+        chandeliers: [chandelier1, chandelier2],
+        chandelierMat: matChandelierGlow,
+        accents: [accentLight1, accentLight2],
+        accentMat: matLedWarm,
+        floorLamp: floorLampLight,
+        lampShadeMat,
+        monitorGlow
+      };
+
+      // Set initial camera to Preset 2 (Workstation OSINT)
+      jumpToPreset(DEE_OFFICE_PRESETS[1], false);
+    }
+
+    // =========================================================================
+    // 7. BUILD PLACEHOLDER STAGE FOR EMPTY LOCATIONS
+    // =========================================================================
+    function buildPlaceholderStage() {
+      clearCurrentScene();
+      const g = currentSceneGroup;
+      const grid = new THREE.GridHelper(24, 24, 0xd4af37, 0x262936);
+      g.add(grid);
+
+      const floor = new THREE.Mesh(
+        new THREE.PlaneGeometry(24, 24),
+        new THREE.MeshStandardMaterial({ color: 0x101218, roughness: 0.8 })
+      );
+      floor.rotation.x = -Math.PI / 2;
+      floor.position.y = -0.01;
+      g.add(floor);
+
+      const ambient = new THREE.HemisphereLight(0xffffff, 0x1a1c24, 1.1);
+      g.add(ambient);
+      const dir = new THREE.DirectionalLight(0xffe8c2, 1.5);
+      dir.position.set(4, 8, 5);
+      g.add(dir);
+
+      sceneLights = { ambient, chandeliers: [dir], accents: [], floorLamp: null, monitorGlow: null };
+
+      camState.pos.set(0, 1.6, 5.5);
+      camState.yaw = 0;
+      camState.pitch = -0.1;
+      camState.focal = 35;
+      applyCameraImmediate();
+    }
+
+    // =========================================================================
+    // 8. LOAD CUSTOM .GLB / .GLTF OR 360° PANORAMA
+    // =========================================================================
+    function loadCustomAsset(file, locationId) {
+      const ext = file.name.split('.').pop().toLowerCase();
+      const url = URL.createObjectURL(file);
+
+      if (ext === 'glb' || ext === 'gltf') {
+        showToast('Завантаження 3D-моделі...');
+        const loader = new GLTFLoader();
+        loader.load(url, (gltf) => {
+          clearCurrentScene();
+          const model = gltf.scene;
+          // Auto-center and scale model nicely
+          const box = new THREE.Box3().setFromObject(model);
+          const center = box.getCenter(new THREE.Vector3());
+          const size = box.getSize(new THREE.Vector3());
+          const maxDim = Math.max(size.x, size.y, size.z) || 1;
+          const scale = maxDim > 20 || maxDim < 1 ? (8 / maxDim) : 1;
+          model.scale.setScalar(scale);
+          model.position.sub(center.multiplyScalar(scale));
+          model.position.y += (size.y * scale) / 2;
+
+          currentSceneGroup.add(model);
+
+          const ambient = new THREE.HemisphereLight(0xffffff, 0x222222, 1.1);
+          const key = new THREE.DirectionalLight(0xfff0dd, 1.6);
+          key.position.set(5, 8, 5);
+          currentSceneGroup.add(ambient, key);
+          sceneLights = { ambient, chandeliers: [key], accents: [], floorLamp: null, monitorGlow: null };
+
+          sessionAssets.set(locationId, { type: '3D .GLB', file });
+          saveAssetToDB(locationId, '3D .GLB', file);
+          document.getElementById('empty-stage-banner').classList.add('hidden');
+          camState.pos.set(0, 1.6, 4.5);
+          camState.yaw = 0; camState.pitch = -0.05;
+          applyCameraImmediate();
+          renderHub();
+          showToast(`✅ 3D-модель "${file.name}" завантажено і збережено!`);
+        }, undefined, (err) => {
+          console.error(err);
+          showToast('Помилка читання 3D-файлу. Перевірте формат .glb/.gltf');
+        });
+      } else if (['jpg', 'jpeg', 'png', 'webp'].includes(ext)) {
+        const texLoader = new THREE.TextureLoader();
+        texLoader.load(url, (tex) => {
+          clearCurrentScene();
+          tex.colorSpace = THREE.SRGBColorSpace;
+          const sphere = new THREE.Mesh(
+            new THREE.SphereGeometry(30, 64, 40),
+            new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide })
+          );
+          sphere.scale.x = -1; // Correct equirectangular orientation
+          currentSceneGroup.add(sphere);
+          isPanoramaMode = true;
+
+          sessionAssets.set(locationId, { type: '360°', file });
+          saveAssetToDB(locationId, '360°', file);
+          const locObj = state.locations.find(l => l.id === locationId);
+          if (locObj) { locObj.hasPanorama = true; saveState(); }
+          document.getElementById('empty-stage-banner').classList.add('hidden');
+          camState.pos.set(0, 0, 0);
+          camState.yaw = 0; camState.pitch = 0;
+          applyCameraImmediate();
+          renderHub();
+          if (isAdmin()) {
+            showToast('⏳ Публікація 360° панорами на GitHub для всіх...', 4000);
+            fileToBase64(file).then(async (b64) => {
+              const ok = await pushFileToGitHub(`locations/${locationId}.jpg`, b64, `Upload 360 panorama for ${locationId}`);
+              if (ok) {
+                await syncCatalogToGitHub();
+                showToast('✅ Опубліковано на GitHub! Через 30–60 сек локація буде доступна всім за посиланням.', 5000);
+              } else {
+                showToast('⚠️ Збережено локально, але не вдалося завантажити на GitHub (перевірте токен або розмір файлу).', 5000);
+              }
+            });
+          } else {
+            showToast(`✅ 360° панораму "${file.name}" завантажено локально.`);
+          }
+        });
+      } else {
+        showToast('Підтримуються лише .glb, .gltf, .jpg, .png');
+      }
+    }
+
+    // =========================================================================
+    // 9. CAMERA CONTROLS, FLIGHT & RENDER LOOP
+    // =========================================================================
+    function applyCameraImmediate() {
+      camera.position.copy(camState.pos);
+      camera.rotation.y = camState.yaw;
+      camera.rotation.x = camState.pitch;
+      camera.fov = focalToFov(camState.focal);
+      camera.updateProjectionMatrix();
+      updateCameraUI();
+    }
+
+    function updateCameraUI() {
+      document.getElementById('lens-readout').textContent = `${Math.round(camState.focal)}mm`;
+      document.getElementById('slider-lens').value = Math.round(camState.focal);
+      document.getElementById('height-readout').textContent = `${camState.pos.y.toFixed(2)}m`;
+      document.getElementById('slider-height').value = camState.pos.y.toFixed(2);
+    }
+
+    function jumpToPreset(p, animate = true) {
+      if (!animate) {
+        camState.pos.set(p.pos[0], p.pos[1], p.pos[2]);
+        camState.yaw = p.yaw;
+        camState.pitch = p.pitch;
+        camState.focal = p.focal || 35;
+        camState.lerping = false;
+        applyCameraImmediate();
+      } else {
+        camState.targetPos = new THREE.Vector3(p.pos[0], p.pos[1], p.pos[2]);
+        camState.targetYaw = p.yaw;
+        camState.targetPitch = p.pitch;
+        camState.targetFocal = p.focal || 35;
+        camState.lerping = true;
+      }
+
+      // Auto-hide UI if enabled
+      if (animate && document.getElementById('chk-autohide').checked) {
+        setTimeout(() => window.toggleCleanMode(true), 450);
+      }
+    }
+
+    function setupViewerEvents(container) {
+      container.addEventListener('contextmenu', e => e.preventDefault());
+
+      container.addEventListener('pointerdown', e => {
+        camState.lerping = false;
+        if (e.button === 0) isDraggingLeft = true;
+        if (e.button === 2) isDraggingRight = true;
+        lastPointer = { x: e.clientX, y: e.clientY };
+      });
+
+      window.addEventListener('pointerup', () => {
+        isDraggingLeft = false;
+        isDraggingRight = false;
+      });
+
+      window.addEventListener('pointermove', e => {
+        if (!isViewerOpen) return;
+        const dx = e.clientX - lastPointer.x;
+        const dy = e.clientY - lastPointer.y;
+        lastPointer = { x: e.clientX, y: e.clientY };
+
+        if (isDraggingLeft) {
+          camState.yaw -= dx * 0.0042;
+          camState.pitch = THREE.MathUtils.clamp(camState.pitch - dy * 0.0042, -Math.PI / 2.2, Math.PI / 2.2);
+        } else if (isDraggingRight && !isPanoramaMode) {
+          const right = new THREE.Vector3(Math.cos(camState.yaw), 0, -Math.sin(camState.yaw));
+          const fwd = new THREE.Vector3(-Math.sin(camState.yaw), 0, -Math.cos(camState.yaw));
+          camState.pos.addScaledVector(right, -dx * 0.008);
+          camState.pos.addScaledVector(fwd, dy * 0.008);
+          clampRoomBounds();
+        }
+      });
+
+      container.addEventListener('wheel', e => {
+        if (!isViewerOpen) return;
+        e.preventDefault();
+        camState.lerping = false;
+        const next = THREE.MathUtils.clamp(camState.focal - Math.sign(e.deltaY) * 3, 18, 135);
+        window.setFocalLength(next);
+      }, { passive: false });
+
+      // Drag and drop 3D / 360° files directly onto canvas
+      container.addEventListener('dragover', e => { e.preventDefault(); container.classList.add('drag-over'); });
+      container.addEventListener('dragleave', () => container.classList.remove('drag-over'));
+      container.addEventListener('drop', e => {
+        e.preventDefault();
+        container.classList.remove('drag-over');
+        if (!isAdmin()) {
+          showToast('🔒 Змінювати локації може лише адміністратор.');
+          return;
+        }
+        const file = e.dataTransfer.files[0];
+        if (file && state.currentLocationId) loadCustomAsset(file, state.currentLocationId);
+      });
+
+      // Keyboard WASD / Arrows / Q / E / H
+      window.addEventListener('keydown', e => {
+        if (!isViewerOpen || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+        const k = e.key.toLowerCase();
+        if (k === 'h' || k === 'р') {
+          window.toggleCleanMode();
+          return;
+        }
+        if (k === 'w' || e.key === 'ArrowUp') keysPressed.w = true;
+        if (k === 's' || e.key === 'ArrowDown') keysPressed.s = true;
+        if (k === 'a' || e.key === 'ArrowLeft') keysPressed.a = true;
+        if (k === 'd' || e.key === 'ArrowRight') keysPressed.d = true;
+        if (k === 'q') keysPressed.q = true;
+        if (k === 'e') keysPressed.e = true;
+      });
+
+      window.addEventListener('keyup', e => {
+        const k = e.key.toLowerCase();
+        if (k === 'w' || e.key === 'ArrowUp') keysPressed.w = false;
+        if (k === 's' || e.key === 'ArrowDown') keysPressed.s = false;
+        if (k === 'a' || e.key === 'ArrowLeft') keysPressed.a = false;
+        if (k === 'd' || e.key === 'ArrowRight') keysPressed.d = false;
+        if (k === 'q') keysPressed.q = false;
+        if (k === 'e') keysPressed.e = false;
+      });
+    }
+
+    function clampRoomBounds() {
+      if (!roomBounds) return;
+      camState.pos.x = THREE.MathUtils.clamp(camState.pos.x, roomBounds.minX, roomBounds.maxX);
+      camState.pos.z = THREE.MathUtils.clamp(camState.pos.z, roomBounds.minZ, roomBounds.maxZ);
+      camState.pos.y = THREE.MathUtils.clamp(camState.pos.y, 0.5, 2.8);
+    }
+
+    function animate() {
+      animId = requestAnimationFrame(animate);
+      if (!isViewerOpen) return;
+
+      if (camState.lerping && camState.targetPos) {
+        camState.pos.lerp(camState.targetPos, 0.08);
+        camState.yaw += (camState.targetYaw - camState.yaw) * 0.08;
+        camState.pitch += (camState.targetPitch - camState.pitch) * 0.08;
+        camState.focal += (camState.targetFocal - camState.focal) * 0.08;
+        camera.fov = focalToFov(camState.focal);
+        camera.updateProjectionMatrix();
+        updateCameraUI();
+
+        if (camState.pos.distanceTo(camState.targetPos) < 0.02 && Math.abs(camState.yaw - camState.targetYaw) < 0.01) {
+          camState.lerping = false;
+        }
+      } else if (isPanoramaMode) {
+        const rotSpeed = 0.025;
+        if (keysPressed.a) camState.yaw += rotSpeed;
+        if (keysPressed.d) camState.yaw -= rotSpeed;
+        if (keysPressed.w) camState.pitch = THREE.MathUtils.clamp(camState.pitch + rotSpeed, -Math.PI / 2.2, Math.PI / 2.2);
+        if (keysPressed.s) camState.pitch = THREE.MathUtils.clamp(camState.pitch - rotSpeed, -Math.PI / 2.2, Math.PI / 2.2);
+      } else if (!isPanoramaMode) {
+        const speed = 0.055;
+        const fwd = new THREE.Vector3(-Math.sin(camState.yaw), 0, -Math.cos(camState.yaw));
+        const right = new THREE.Vector3(Math.cos(camState.yaw), 0, -Math.sin(camState.yaw));
+        let moved = false;
+        if (keysPressed.w) { camState.pos.addScaledVector(fwd, speed); moved = true; }
+        if (keysPressed.s) { camState.pos.addScaledVector(fwd, -speed); moved = true; }
+        if (keysPressed.a) { camState.pos.addScaledVector(right, -speed); moved = true; }
+        if (keysPressed.d) { camState.pos.addScaledVector(right, speed); moved = true; }
+        if (keysPressed.e) { camState.pos.y += 0.03; moved = true; }
+        if (keysPressed.q) { camState.pos.y -= 0.03; moved = true; }
+        if (moved) {
+          clampRoomBounds();
+          updateCameraUI();
+        }
+      }
+
+      camera.position.copy(camState.pos);
+      camera.rotation.y = camState.yaw;
+      camera.rotation.x = camState.pitch;
+
+      renderer.render(scene, camera);
+    }
+
+    // =========================================================================
+    // 10. STUDIO CONTROLS (LIGHTS, PRESETS, CLEAN MODE, HIGH-RES PNG RENDER)
+    // =========================================================================
+    window.setMoveKey = (k, val) => { keysPressed[k] = val; };
+
+    window.setFocalLength = (mm) => {
+      camState.focal = THREE.MathUtils.clamp(Number(mm), 18, 135);
+      camera.fov = focalToFov(camState.focal);
+      camera.updateProjectionMatrix();
+      updateCameraUI();
+    };
+
+    window.toggleCleanMode = (forceState) => {
+      const v = document.getElementById('viewer-view');
+      const next = typeof forceState === 'boolean' ? forceState : !v.classList.contains('clean-mode');
+      v.classList.toggle('clean-mode', next);
+      if (next) document.getElementById('render-popover').classList.add('hidden');
+    };
+
+    window.toggleGuides = () => {
+      document.getElementById('cinema-guides').classList.toggle('hidden');
+    };
+
+    window.toggleRenderMenu = (forceState) => {
+      const el = document.getElementById('render-popover');
+      if (typeof forceState === 'boolean') el.classList.toggle('hidden', !forceState);
+      else el.classList.toggle('hidden');
+    };
+
+    function renderPresetsList() {
+      const list = document.getElementById('presets-list');
+      list.innerHTML = '';
+      const locId = state.currentLocationId;
+      const base = locId === 'dee-office' ? DEE_OFFICE_PRESETS : [];
+      const custom = state.customPresets[locId] || [];
+      const all = [...base, ...custom];
+
+      if (all.length === 0) {
+        list.innerHTML = `<div class="text-[11px] text-gray-500 py-1">Натисніть "+ Зберегти", щоб закріпити поточний ракурс.</div>`;
+        return;
+      }
+
+      all.forEach((p) => {
+        const btn = document.createElement('button');
+        btn.className = 'w-full text-left px-2.5 py-2 rounded-xl bg-charcoal hover:bg-panel border border-borderDark hover:border-gold text-xs text-gray-200 transition truncate';
+        btn.textContent = p.name;
+        btn.onclick = () => jumpToPreset(p, true);
+        list.appendChild(btn);
+      });
+    }
+
+    window.saveCurrentAngle = () => {
+      const locId = state.currentLocationId;
+      if (!locId) return;
+      if (!state.customPresets[locId]) state.customPresets[locId] = [];
+      const num = state.customPresets[locId].length + 1;
+      state.customPresets[locId].push({
+        name: `★ Ракурс #${num} (${Math.round(camState.focal)}mm)`,
+        pos: [camState.pos.x, camState.pos.y, camState.pos.z],
+        yaw: camState.yaw,
+        pitch: camState.pitch,
+        focal: camState.focal
+      });
+      saveState();
+      renderPresetsList();
+      showToast('Ракурс збережено!');
+    };
+
+    function updateLightsFromSliders() {
+      const chVal = parseFloat(document.getElementById('slider-chandelier').value);
+      const acVal = parseFloat(document.getElementById('slider-accents').value);
+      const lpVal = parseFloat(document.getElementById('slider-lamp').value);
+      const mnVal = parseFloat(document.getElementById('slider-monitors').value);
+      const exVal = parseFloat(document.getElementById('slider-exposure').value);
+      const tpVal = parseFloat(document.getElementById('slider-temp').value);
+
+      document.getElementById('val-chandelier').textContent = `${Math.round(chVal * 100)}%`;
+      document.getElementById('val-accents').textContent = `${Math.round(acVal * 100)}%`;
+      document.getElementById('val-lamp').textContent = `${Math.round(lpVal * 100)}%`;
+      document.getElementById('val-monitors').textContent = `${Math.round(mnVal * 100)}%`;
+      document.getElementById('val-exposure').textContent = exVal.toFixed(2);
+      document.getElementById('val-temp').textContent = tpVal > 0 ? `+${tpVal.toFixed(1)}` : tpVal.toFixed(1);
+
+      if (renderer) renderer.toneMappingExposure = exVal;
+
+      // Color temperature tint
+      const warmColor = new THREE.Color(0xffcfa0);
+      const neutralColor = new THREE.Color(0xffe8cc);
+      const coldColor = new THREE.Color(0xb8d8ff);
+      const tint = tpVal < 0
+        ? neutralColor.clone().lerp(warmColor, Math.abs(tpVal))
+        : neutralColor.clone().lerp(coldColor, tpVal);
+
+      if (sceneLights.chandeliers) {
+        sceneLights.chandeliers.forEach(l => { l.intensity = 2.3 * chVal; l.color.copy(tint); });
+      }
+      if (sceneLights.chandelierMat) sceneLights.chandelierMat.emissiveIntensity = 2.4 * chVal;
+      if (sceneLights.accents) sceneLights.accents.forEach(l => l.intensity = 1.3 * acVal);
+      if (sceneLights.accentMat) sceneLights.accentMat.emissiveIntensity = 2.2 * acVal;
+      if (sceneLights.floorLamp) sceneLights.floorLamp.intensity = 1.6 * lpVal;
+      if (sceneLights.lampShadeMat) sceneLights.lampShadeMat.emissiveIntensity = 1.6 * lpVal;
+      if (sceneLights.monitorGlow) sceneLights.monitorGlow.intensity = 0.9 * mnVal;
+      monitorMaterials.forEach(m => m.emissiveIntensity = 0.85 * mnVal);
+    }
+
+    window.applyLightPreset = (mode) => {
+      const presets = {
+        day:      { ch: 1.4, ac: 1.0, lp: 0.4, mn: 0.9, ex: 1.45, tp: 0.25 },
+        evening:  { ch: 1.0, ac: 1.2, lp: 1.2, mn: 1.0, ex: 1.15, tp: -0.35 },
+        noir:     { ch: 0.25, ac: 0.7, lp: 1.3, mn: 1.5, ex: 0.85, tp: 0.45 },
+        monitors: { ch: 0.0, ac: 0.15, lp: 0.0, mn: 2.2, ex: 0.75, tp: 0.7 }
+      };
+      const p = presets[mode];
+      if (!p) return;
+      document.getElementById('slider-chandelier').value = p.ch;
+      document.getElementById('slider-accents').value = p.ac;
+      document.getElementById('slider-lamp').value = p.lp;
+      document.getElementById('slider-monitors').value = p.mn;
+      document.getElementById('slider-exposure').value = p.ex;
+      document.getElementById('slider-temp').value = p.tp;
+      updateLightsFromSliders();
+    };
+
+    // High-Res Off-Screen PNG Render Export
+    let exportAspect = '16:9';
+    let exportRes = '1080';
+
+    window.executeRenderPNG = () => {
+      try {
+        const baseH = parseInt(exportRes, 10);
+        let targetW, targetH;
+        if (exportAspect === '16:9') { targetH = baseH; targetW = Math.round(baseH * 16 / 9); }
+        else if (exportAspect === '9:16') { targetW = baseH; targetH = Math.round(baseH * 16 / 9); }
+        else { targetW = baseH; targetH = baseH; }
+
+        // Save current viewport dimensions
+        const origSize = new THREE.Vector2();
+        renderer.getSize(origSize);
+        const origPixelRatio = renderer.getPixelRatio();
+        const origAspect = camera.aspect;
+
+        // Render clean high-res frame
+        renderer.setPixelRatio(1);
+        renderer.setSize(targetW, targetH, false);
+        camera.aspect = targetW / targetH;
+        camera.updateProjectionMatrix();
+        renderer.render(scene, camera);
+
+        const dataURL = renderer.domElement.toDataURL('image/png', 1.0);
+
+        // Restore viewport
+        renderer.setPixelRatio(origPixelRatio);
+        renderer.setSize(origSize.x, origSize.y, false);
+        camera.aspect = origAspect;
+        camera.updateProjectionMatrix();
+        renderer.render(scene, camera);
+
+        // Download PNG
+        const loc = state.locations.find(l => l.id === state.currentLocationId);
+        const safeName = (loc ? loc.name : 'Scene').replace(/[^a-zA-Zа-яА-ЯіїєґІЇЄҐ0-9]+/g, '_').slice(0, 40);
+        const a = document.createElement('a');
+        a.href = dataURL;
+        a.download = `RELYEF_TV_${safeName}_${targetW}x${targetH}.png`;
+        a.click();
+
+        window.toggleRenderMenu(false);
+        showToast(`📸 Рендер ${targetW}×${targetH} PNG завантажено для Nano Banana!`, 3800);
+      } catch (err) {
+        console.error(err);
+        showToast('Не вдалося створити рендер. Спробуйте меншу роздільну здатність.');
+      }
+    };
+
+    // =========================================================================
+    // 11. OPEN / CLOSE VIEWER & CATALOG ACTIONS
+    // =========================================================================
+    window.openLocation = async (id) => {
+      const loc = state.locations.find(l => l.id === id);
+      if (!loc) return;
+      state.currentLocationId = id;
+
+      document.getElementById('hub-view').classList.add('hidden');
+      document.getElementById('viewer-view').classList.remove('hidden');
+      document.getElementById('viewer-zone-label').textContent = loc.zone;
+      document.getElementById('viewer-title-label').textContent = loc.name;
+      window.toggleCleanMode(false);
+      isViewerOpen = true;
+
+      if (!renderer) {
+        initThree();
+        animate();
+      } else {
+        onWindowResize();
+      }
+
+      const emptyBanner = document.getElementById('empty-stage-banner');
+      if (sessionAssets.has(id)) {
+        emptyBanner.classList.add('hidden');
+        loadCustomAsset(sessionAssets.get(id).file, id);
+      } else {
+        const ghUrl = await findGitHubLocationUrl(id);
+        if (ghUrl) {
+          emptyBanner.classList.add('hidden');
+          loadPanoramaFromUrl(ghUrl);
+        } else if (loc.builtin) {
+          emptyBanner.classList.add('hidden');
+          buildDeeOfficeScene();
+          window.applyLightPreset('evening');
+        } else {
+          emptyBanner.classList.remove('hidden');
+          buildPlaceholderStage();
+        }
+      }
+
+      renderPresetsList();
+    };
+
+    window.closeViewer = () => {
+      isViewerOpen = false;
+      document.getElementById('viewer-view').classList.add('hidden');
+      document.getElementById('hub-view').classList.remove('hidden');
+      document.getElementById('render-popover').classList.add('hidden');
+    };
+
+    window.exportCatalogJSON = () => {
+      const blob = new Blob([JSON.stringify({ locations: state.locations, customPresets: state.customPresets }, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'RELYEF_TV_Locations_Catalog.json';
+      a.click();
+      window.closeModal('modal-json');
+      showToast('Каталог локацій експортовано у JSON!');
+    };
+
+    // =========================================================================
+    // 12. EVENT LISTENERS INITIALIZATION
+    // =========================================================================
+    document.getElementById('search-input').addEventListener('input', e => {
+      state.search = e.target.value;
+      renderHub();
+    });
+
+    document.getElementById('btn-add-location').onclick = () => {
+      document.getElementById('modal-add').classList.remove('hidden');
+    };
+
+    document.getElementById('btn-export-import').onclick = () => {
+      document.getElementById('modal-json').classList.remove('hidden');
+    };
+
+    document.getElementById('input-loc-zone').addEventListener('change', e => {
+      document.getElementById('custom-zone-wrap').classList.toggle('hidden', e.target.value !== '__NEW__');
+    });
+
+    document.getElementById('form-add-location').addEventListener('submit', e => {
+      e.preventDefault();
+      const name = document.getElementById('input-loc-name').value.trim();
+      let zone = document.getElementById('input-loc-zone').value;
+      if (zone === '__NEW__') {
+        zone = document.getElementById('input-loc-custom-zone').value.trim() || 'Інші локації';
+      }
+      const desc = document.getElementById('input-loc-desc').value.trim();
+      const file = document.getElementById('input-loc-file').files[0];
+
+      const newId = 'custom-' + Date.now();
+      state.locations.push({ id: newId, name, zone, desc, custom: true });
+      if (file) {
+        const ext = file.name.split('.').pop().toLowerCase();
+        const assetType = (ext === 'glb' || ext === 'gltf') ? '3D .GLB' : '360°';
+        sessionAssets.set(newId, { type: assetType, file });
+        saveAssetToDB(newId, assetType, file);
+      }
+      saveState();
+      renderHub();
+      e.target.reset();
+      document.getElementById('custom-zone-wrap').classList.add('hidden');
+      window.closeModal('modal-add');
+      if (isAdmin()) {
+        syncCatalogToGitHub();
+        if (file) {
+          fileToBase64(file).then(b64 => pushFileToGitHub(`locations/${newId}.jpg`, b64, `Add location ${newId}`));
+        }
+      }
+      showToast(`Локацію "${name}" додано на майданчик!`);
+    });
+
+    document.getElementById('input-import-json').addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(reader.result);
+          if (Array.isArray(data.locations)) {
+            state.locations = data.locations;
+            state.customPresets = data.customPresets || {};
+            saveState();
+            renderHub();
+            window.closeModal('modal-json');
+            showToast('Каталог локацій успішно імпортовано!');
+          }
+        } catch {
+          showToast('Помилка: некоректний JSON-файл.');
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    document.getElementById('viewer-file-input').addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (file && state.currentLocationId) loadCustomAsset(file, state.currentLocationId);
+      e.target.value = '';
+    });
+
+    // Sliders
+    document.getElementById('slider-lens').addEventListener('input', e => window.setFocalLength(e.target.value));
+    document.getElementById('slider-height').addEventListener('input', e => {
+      camState.pos.y = parseFloat(e.target.value);
+      updateCameraUI();
+    });
+    ['slider-chandelier', 'slider-accents', 'slider-lamp', 'slider-monitors', 'slider-exposure', 'slider-temp'].forEach(id => {
+      document.getElementById(id).addEventListener('input', updateLightsFromSliders);
+    });
+
+    // Render Aspect & Resolution Buttons
+    document.querySelectorAll('.render-aspect-btn').forEach(btn => {
+      btn.onclick = () => {
+        exportAspect = btn.dataset.aspect;
+        document.querySelectorAll('.render-aspect-btn').forEach(b => {
+          b.className = 'render-aspect-btn px-2 py-1.5 rounded-lg text-xs font-semibold bg-charcoal text-gray-300 border border-borderDark';
+        });
+        btn.className = 'render-aspect-btn px-2 py-1.5 rounded-lg text-xs font-semibold bg-gold text-obsidian';
+      };
+    });
+
+    document.querySelectorAll('.render-res-btn').forEach(btn => {
+      btn.onclick = () => {
+        exportRes = btn.dataset.res;
+        document.querySelectorAll('.render-res-btn').forEach(b => {
+          b.className = 'render-res-btn px-2 py-1.5 rounded-lg text-xs font-semibold bg-charcoal text-gray-300 border border-borderDark';
+        });
+        btn.className = 'render-res-btn px-2 py-1.5 rounded-lg text-xs font-semibold bg-gold text-obsidian';
+      };
+    });
+
+    // Boot
+    loadState();
+    applyAdminUI();
+    renderHub();
+    loadAllAssetsFromDB().then(() => renderHub());
+    loadSharedCatalogFromGitHub();
+  </script>
+</body>
+</html>
