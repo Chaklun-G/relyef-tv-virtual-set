@@ -338,10 +338,12 @@
         "focal": 18,
         "isPano": true
       }
-    ]
+    ],
+    "wiz-bedroom": []
   },
   "presetsInitialized": {
     "dee-office": true,
-    "bosor-entry": true
+    "bosor-entry": true,
+    "wiz-bedroom": true
   }
 }
