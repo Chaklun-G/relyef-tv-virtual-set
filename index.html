@@ -134,6 +134,19 @@
     .drag-over {
       box-shadow: inset 0 0 0 3px #d4af37 !important;
     }
+
+    /* Masked token input without type="password" to completely prevent browser autofill bugs */
+    .token-masked {
+      -webkit-text-security: disc;
+      text-security: disc;
+    }
+    input:-webkit-autofill,
+    input:-webkit-autofill:hover,
+    input:-webkit-autofill:focus {
+      -webkit-text-fill-color: #ffffff !important;
+      -webkit-box-shadow: 0 0 0px 1000px #12141a inset !important;
+      transition: background-color 5000s ease-in-out 0s;
+    }
   </style>
 </head>
 <body class="bg-obsidian text-gray-100 antialiased selection:bg-gold/30 selection:text-goldLight">
@@ -169,8 +182,8 @@
             </div>
             <span class="text-borderDark">|</span>
             <div>
-              <span class="text-gray-400">3D готові:</span>
-              <strong id="stat-ready" class="text-emerald-400 ml-1">1</strong>
+              <span class="text-gray-400">Готові:</span>
+              <strong id="stat-ready" class="text-emerald-400 ml-1">0</strong>
             </div>
           </div>
 
@@ -191,23 +204,23 @@
 
     <!-- Main Hub Content -->
     <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1">
-      <!-- Featured Quick-Launch Banner for Dee's Office -->
-      <div class="mb-6 rounded-2xl bg-gradient-to-r from-charcoal via-panel to-charcoal border border-gold/30 p-5 sm:p-6 relative overflow-hidden">
-        <div class="absolute -right-12 -top-12 w-56 h-56 bg-gold/10 rounded-full blur-3xl pointer-events-none"></div>
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10">
-          <div class="space-y-1.5">
-            <div class="inline-flex items-center gap-2 text-xs font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-1 rounded-full">
+      <!-- Dynamic Ready Locations Quick-Launch Strip -->
+      <div id="ready-strip" class="mb-6 rounded-2xl bg-gradient-to-r from-charcoal via-panel to-charcoal border border-gold/30 p-4 sm:p-5 relative overflow-hidden">
+        <div class="absolute -right-12 -top-12 w-48 h-48 bg-gold/10 rounded-full blur-3xl pointer-events-none"></div>
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3 relative z-10">
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-1 rounded-full">
               <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-              ПЕРША ГОТОВА 3D-ЛОКАЦІЯ • ПОВНА СВОБОДА РУХУ + 360°
-            </div>
-            <h2 class="text-xl sm:text-2xl font-bold text-white">Кабінет Ді в будинку Чаклуна G</h2>
-            <p class="text-sm text-gray-400 max-w-2xl">
-              Повноцінна 3D-сцена з робочою станцією OSINT (Maltego, Shodan, SpiderFoot), DJ-пультом, зоною бордового дивану, кільцевими люстрами, регулюванням світла та рендером до 4K PNG.
-            </p>
+              ГОТОВІ ЛОКАЦІЇ (<span id="ready-strip-count">0</span>)
+            </span>
+            <span class="text-xs text-gray-400">Швидкий перехід у готові 360° / 3D павільйони</span>
           </div>
-          <button onclick="window.openLocation('dee-office')" class="shrink-0 px-5 py-3 rounded-xl bg-gold hover:bg-goldLight text-obsidian font-bold text-sm shadow-lg shadow-gold/25 transition flex items-center justify-center gap-2">
-            <span>🎬</span> Відкрити 3D-павільйон
+          <button id="btn-filter-ready" onclick="window.toggleReadyOnly()" class="shrink-0 px-3 py-1.5 rounded-xl bg-obsidian/80 hover:border-gold border border-borderDark text-xs font-medium text-gray-200 transition flex items-center gap-1.5">
+            <span>🟢</span> <span id="btn-filter-ready-text">Показати тільки готові</span>
           </button>
+        </div>
+        <div id="ready-locations-pills" class="flex flex-wrap gap-2 relative z-10">
+          <!-- Populated dynamically by JS -->
         </div>
       </div>
 
@@ -217,7 +230,7 @@
           <svg class="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
           </svg>
-          <input id="search-input" type="text" placeholder="Пошук локації (наприклад: Кабінет Ді, Басейн, Бункер Фраса, Палац Босора...)"
+          <input id="search-input" name="relyef_location_filter" type="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" readonly onfocus="this.removeAttribute('readonly')" placeholder="Пошук локації (наприклад: Кабінет Ді, Басейн, Бункер Фраса, Палац Босора...)"
             class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-charcoal border border-borderDark focus:border-gold focus:outline-none text-sm text-white placeholder-gray-500 transition" />
         </div>
 
@@ -324,9 +337,13 @@
 
     <!-- LEFT SIDEBAR: CAMERA PRESETS (РАКУРСИ) & CONTROLS -->
     <div id="left-panel" class="hud-element fixed left-3 top-20 z-20 w-64 max-h-[calc(100vh-11rem)] overflow-y-auto glass-panel rounded-2xl p-3.5 space-y-3 hidden sm:block">
-      <div class="flex items-center justify-between">
+      <div class="flex items-center justify-between gap-2">
         <span class="text-xs font-bold uppercase tracking-wider text-goldLight">🎥 Ракурси камери</span>
-        <button onclick="window.saveCurrentAngle()" class="text-[11px] text-gold hover:text-goldLight font-medium">+ Зберегти</button>
+        <button onclick="window.saveCurrentAngle()" class="admin-only hidden text-[11px] px-2 py-0.5 rounded-lg bg-gold/15 hover:bg-gold/25 border border-gold/40 text-goldLight font-semibold transition">+ Зберегти</button>
+      </div>
+
+      <div id="presets-admin-hint" class="admin-only hidden text-[10px] text-gray-400 leading-snug bg-obsidian/50 border border-borderDark rounded-lg px-2 py-1.5">
+        Подвійний клік по назві — редагувати. <span class="text-goldLight">🎯</span> — оновити під поточний кадр. Зміни зберігаються для всіх.
       </div>
 
       <div id="presets-list" class="space-y-1.5">
@@ -335,7 +352,7 @@
 
       <!-- Auto-hide toggle -->
       <label class="flex items-center gap-2 pt-2 border-t border-borderDark cursor-pointer">
-        <input id="chk-autohide" type="checkbox" checked class="accent-gold w-3.5 h-3.5 rounded" />
+        <input id="chk-autohide" type="checkbox" class="accent-gold w-3.5 h-3.5 rounded" />
         <span class="text-[11px] text-gray-300 leading-tight">Автоприховування інтерфейсу після вибору ракурсу</span>
       </label>
 
@@ -555,14 +572,17 @@
       <div class="space-y-3">
         <div>
           <label class="block text-xs text-gray-400 mb-1">Репозиторій GitHub</label>
-          <input id="input-gh-repo" type="text" value="chaklun-g/relyef-virtual-set"
+          <input id="input-gh-repo" name="gh_repo_path" type="text" autocomplete="off" spellcheck="false" value="chaklun-g/relyef-tv-virtual-set"
             class="w-full px-3 py-2 rounded-xl bg-obsidian border border-borderDark focus:border-gold focus:outline-none text-xs font-mono text-gray-200" />
         </div>
 
         <div>
           <label class="block text-xs text-gray-400 mb-1">Ключ доступу (Пароль / GitHub Token) *</label>
-          <input id="input-gh-token" type="password" placeholder="github_pat_..."
-            class="w-full px-3 py-2 rounded-xl bg-obsidian border border-borderDark focus:border-gold focus:outline-none text-sm text-white" />
+          <div class="relative">
+            <input id="input-gh-token" name="gh_access_key" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_..."
+              class="token-masked w-full px-3 pr-10 py-2 rounded-xl bg-obsidian border border-borderDark focus:border-gold focus:outline-none text-sm text-white" />
+            <button type="button" onclick="document.getElementById('input-gh-token').classList.toggle('token-masked')" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-gray-400 hover:text-goldLight" title="Показати / сховати ключ">👁️</button>
+          </div>
         </div>
 
         <div id="admin-status-box" class="hidden text-xs px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400">
@@ -765,8 +785,28 @@
     const ADMIN_TOKEN_KEY = 'relyef_tv_gh_token';
     const ADMIN_REPO_KEY = 'relyef_tv_gh_repo';
 
+    function detectRepoFromUrl() {
+      const host = window.location.hostname || '';
+      if (host.endsWith('.github.io')) {
+        const owner = host.replace('.github.io', '');
+        const parts = (window.location.pathname || '').split('/').filter(Boolean);
+        if (owner && parts.length > 0) return `${owner}/${parts[0]}`;
+      }
+      return 'chaklun-g/relyef-tv-virtual-set';
+    }
+
     function getAdminToken() { return localStorage.getItem(ADMIN_TOKEN_KEY) || ''; }
-    function getAdminRepo() { return localStorage.getItem(ADMIN_REPO_KEY) || 'chaklun-g/relyef-virtual-set'; }
+    function getAdminRepo() {
+      const detected = detectRepoFromUrl();
+      const saved = localStorage.getItem(ADMIN_REPO_KEY);
+      if (!saved || saved === 'chaklun-g/relyef-virtual-set') {
+        if (saved === 'chaklun-g/relyef-virtual-set') {
+          localStorage.setItem(ADMIN_REPO_KEY, detected);
+        }
+        return detected;
+      }
+      return saved;
+    }
     function isAdmin() { return !!getAdminToken(); }
 
     function applyAdminUI() {
@@ -789,6 +829,7 @@
           ? 'Перетягніть сюди 360° панораму (.jpg/.png) або натисніть кнопку нижче — файл автоматично опублікується для всіх.'
           : '360° панорама для цієї локації ще не завантажена адміністратором студії.';
       }
+      if (isViewerOpen) renderPresetsList();
     }
 
     window.openAdminModal = () => {
@@ -802,7 +843,7 @@
 
     window.saveAdminToken = async () => {
       const token = document.getElementById('input-gh-token').value.trim();
-      const repo = document.getElementById('input-gh-repo').value.trim() || 'chaklun-g/relyef-virtual-set';
+      const repo = document.getElementById('input-gh-repo').value.trim() || detectRepoFromUrl();
       if (!token) {
         showToast('Введіть ключ доступу (GitHub Token).');
         return;
@@ -821,6 +862,7 @@
         applyAdminUI();
         window.closeModal('modal-admin');
         showToast('🔓 Режим адміністратора активовано!');
+        discoverGitHubLocationFiles();
       } catch (e) {
         showToast('❌ Помилка з’єднання з GitHub.');
       }
@@ -877,34 +919,77 @@
     }
 
     async function syncCatalogToGitHub() {
-      if (!isAdmin()) return;
+      if (!isAdmin()) return false;
       const payload = JSON.stringify({
         locations: state.locations,
-        customPresets: state.customPresets
+        customPresets: state.customPresets,
+        presetsInitialized: state.presetsInitialized
       }, null, 2);
-      await pushFileToGitHub('locations/catalog.json', utf8ToBase64(payload), 'Update RELYEF TV locations catalog');
+      return await pushFileToGitHub('locations/catalog.json', utf8ToBase64(payload), 'Update RELYEF TV locations catalog & camera presets');
+    }
+
+    async function discoverGitHubLocationFiles() {
+      try {
+        const repo = getAdminRepo();
+        const headers = { 'Accept': 'application/vnd.github+json' };
+        if (getAdminToken()) headers['Authorization'] = `Bearer ${getAdminToken()}`;
+        const res = await fetch(`https://api.github.com/repos/${repo}/contents/locations`, { headers });
+        if (!res.ok) return false;
+        const files = await res.json();
+        if (!Array.isArray(files)) return false;
+        let changed = false;
+        files.forEach(item => {
+          if (!item || item.type !== 'file' || !item.name) return;
+          const m = item.name.match(/^(.+)\.(jpg|jpeg|png|webp|glb|gltf)$/i);
+          if (!m) return;
+          const locId = m[1];
+          const loc = state.locations.find(l => l.id === locId);
+          if (loc && !loc.hasPanorama) {
+            loc.hasPanorama = true;
+            changed = true;
+          }
+        });
+        if (changed) {
+          saveState();
+          renderHub();
+          if (isAdmin()) syncCatalogToGitHub();
+        }
+        return changed;
+      } catch (e) {
+        return false;
+      }
     }
 
     async function loadSharedCatalogFromGitHub() {
       try {
-        const res = await fetch(`./locations/catalog.json?t=${Date.now()}`);
+        const res = await fetch(`./locations/catalog.json?t=${Date.now()}`, { cache: 'no-store' });
         if (res.ok) {
           const data = await res.json();
           if (Array.isArray(data.locations) && data.locations.length) {
             state.locations = data.locations;
-            state.customPresets = data.customPresets || state.customPresets;
-            renderHub();
           }
+          if (data.customPresets && typeof data.customPresets === 'object') {
+            state.customPresets = data.customPresets;
+          }
+          if (data.presetsInitialized && typeof data.presetsInitialized === 'object') {
+            state.presetsInitialized = data.presetsInitialized;
+          }
+          saveState();
+          renderHub();
+          if (isViewerOpen) renderPresetsList();
         }
       } catch (e) {}
+      await discoverGitHubLocationFiles();
     }
 
     let state = {
       locations: [],
       activeZone: 'ALL',
+      readyOnly: false,
       search: '',
       currentLocationId: null,
-      customPresets: {} // { locationId: [ { name, pos, yaw, pitch, focal } ] }
+      customPresets: {}, // { locationId: [ { name, pos, yaw, pitch, focal, isPano } ] }
+      presetsInitialized: {} // { locationId: true }
     };
 
     function loadState() {
@@ -914,6 +999,7 @@
           const parsed = JSON.parse(raw);
           state.locations = Array.isArray(parsed.locations) && parsed.locations.length ? parsed.locations : [...DEFAULT_LOCATIONS];
           state.customPresets = parsed.customPresets || {};
+          state.presetsInitialized = parsed.presetsInitialized || {};
         } else {
           state.locations = [...DEFAULT_LOCATIONS];
         }
@@ -926,7 +1012,8 @@
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
           locations: state.locations,
-          customPresets: state.customPresets
+          customPresets: state.customPresets,
+          presetsInitialized: state.presetsInitialized
         }));
       } catch (e) {
         console.warn('LocalStorage save error:', e);
@@ -961,10 +1048,40 @@
     function renderHub() {
       const zones = getUniqueZones();
 
+      const isLocationReady = (l) => Boolean(l.hasPanorama || sessionAssets.has(l.id) || l.builtin);
+      const readyLocs = state.locations.filter(isLocationReady);
+
       // Stats
       document.getElementById('stat-total').textContent = state.locations.length;
-      const readyCount = state.locations.filter(l => l.builtin || sessionAssets.has(l.id)).length;
-      document.getElementById('stat-ready').textContent = readyCount;
+      document.getElementById('stat-ready').textContent = readyLocs.length;
+
+      // Dynamic Ready Locations Quick-Launch Strip
+      const stripCount = document.getElementById('ready-strip-count');
+      const pillsEl = document.getElementById('ready-locations-pills');
+      if (stripCount) stripCount.textContent = readyLocs.length;
+      if (pillsEl) {
+        if (readyLocs.length === 0) {
+          pillsEl.innerHTML = `<span class="text-xs text-gray-500">Ще немає завантажених локацій.</span>`;
+        } else {
+          pillsEl.innerHTML = readyLocs.map(loc => `
+            <button onclick="window.openLocation('${loc.id}')"
+              class="px-3.5 py-2 rounded-xl bg-obsidian/80 hover:bg-gold hover:text-obsidian border border-gold/35 hover:border-gold text-xs font-semibold text-white transition flex items-center gap-2 shadow-sm">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+              <span>${loc.name}</span>
+            </button>
+          `).join('');
+        }
+      }
+
+      const btnFilterReady = document.getElementById('btn-filter-ready');
+      const btnFilterReadyText = document.getElementById('btn-filter-ready-text');
+      if (btnFilterReady && btnFilterReadyText) {
+        btnFilterReadyText.textContent = state.readyOnly ? 'Показати всі локації' : 'Показати тільки готові';
+        btnFilterReady.classList.toggle('bg-gold', state.readyOnly);
+        btnFilterReady.classList.toggle('text-obsidian', state.readyOnly);
+        btnFilterReady.classList.toggle('border-gold', state.readyOnly);
+        btnFilterReady.classList.toggle('font-bold', state.readyOnly);
+      }
 
       // Zone Tabs
       const tabsEl = document.getElementById('zone-tabs');
@@ -991,8 +1108,9 @@
       const q = state.search.trim().toLowerCase();
       const filtered = state.locations.filter(loc => {
         const matchZone = state.activeZone === 'ALL' || loc.zone === state.activeZone;
+        const matchReady = !state.readyOnly || isLocationReady(loc);
         const matchQuery = !q || loc.name.toLowerCase().includes(q) || loc.zone.toLowerCase().includes(q) || (loc.desc || '').toLowerCase().includes(q);
-        return matchZone && matchQuery;
+        return matchZone && matchReady && matchQuery;
       });
 
       // Group by zone
@@ -1050,6 +1168,11 @@
         container.appendChild(section);
       });
     }
+
+    window.toggleReadyOnly = () => {
+      state.readyOnly = !state.readyOnly;
+      renderHub();
+    };
 
     // =========================================================================
     // 4. THREE.JS 3D STUDIO ENGINE
@@ -1828,18 +1951,25 @@
     }
 
     function jumpToPreset(p, animate = true) {
+      const px = isPanoramaMode ? 0 : (p.pos ? p.pos[0] : 0);
+      const py = isPanoramaMode ? 0 : (p.pos ? p.pos[1] : 1.55);
+      const pz = isPanoramaMode ? 0 : (p.pos ? p.pos[2] : 0);
+      const targetYaw = typeof p.yaw === 'number' ? p.yaw : 0;
+      const targetPitch = typeof p.pitch === 'number' ? p.pitch : 0;
+      const targetFocal = p.focal || 35;
+
       if (!animate) {
-        camState.pos.set(p.pos[0], p.pos[1], p.pos[2]);
-        camState.yaw = p.yaw;
-        camState.pitch = p.pitch;
-        camState.focal = p.focal || 35;
+        camState.pos.set(px, py, pz);
+        camState.yaw = targetYaw;
+        camState.pitch = targetPitch;
+        camState.focal = targetFocal;
         camState.lerping = false;
         applyCameraImmediate();
       } else {
-        camState.targetPos = new THREE.Vector3(p.pos[0], p.pos[1], p.pos[2]);
-        camState.targetYaw = p.yaw;
-        camState.targetPitch = p.pitch;
-        camState.targetFocal = p.focal || 35;
+        camState.targetPos = new THREE.Vector3(px, py, pz);
+        camState.targetYaw = targetYaw;
+        camState.targetPitch = targetPitch;
+        camState.targetFocal = targetFocal;
         camState.lerping = true;
       }
 
@@ -1943,15 +2073,19 @@
       if (!isViewerOpen) return;
 
       if (camState.lerping && camState.targetPos) {
-        camState.pos.lerp(camState.targetPos, 0.08);
-        camState.yaw += (camState.targetYaw - camState.yaw) * 0.08;
-        camState.pitch += (camState.targetPitch - camState.pitch) * 0.08;
-        camState.focal += (camState.targetFocal - camState.focal) * 0.08;
+        camState.pos.lerp(camState.targetPos, 0.12);
+        const dyaw = Math.atan2(Math.sin(camState.targetYaw - camState.yaw), Math.cos(camState.targetYaw - camState.yaw));
+        camState.yaw += dyaw * 0.12;
+        camState.pitch += (camState.targetPitch - camState.pitch) * 0.12;
+        camState.focal += (camState.targetFocal - camState.focal) * 0.12;
         camera.fov = focalToFov(camState.focal);
         camera.updateProjectionMatrix();
         updateCameraUI();
 
-        if (camState.pos.distanceTo(camState.targetPos) < 0.02 && Math.abs(camState.yaw - camState.targetYaw) < 0.01) {
+        if (camState.pos.distanceTo(camState.targetPos) < 0.02 && Math.abs(dyaw) < 0.008 && Math.abs(camState.pitch - camState.targetPitch) < 0.008) {
+          camState.yaw = camState.targetYaw;
+          camState.pitch = camState.targetPitch;
+          camState.focal = camState.targetFocal;
           camState.lerping = false;
         }
       } else if (isPanoramaMode) {
@@ -2013,43 +2147,197 @@
       else el.classList.toggle('hidden');
     };
 
-    function renderPresetsList() {
+    function ensureEditablePresets(locId) {
+      if (!state.presetsInitialized[locId]) {
+        const existing = Array.isArray(state.customPresets[locId]) ? state.customPresets[locId] : [];
+        if (locId === 'dee-office' && existing.length === 0) {
+          state.customPresets[locId] = DEE_OFFICE_PRESETS.map(p => ({ ...p, pos: [...p.pos] }));
+        } else {
+          state.customPresets[locId] = existing;
+        }
+        state.presetsInitialized[locId] = true;
+      }
+      if (!Array.isArray(state.customPresets[locId])) state.customPresets[locId] = [];
+      return state.customPresets[locId];
+    }
+
+    async function persistPresets(toastMsg) {
+      saveState();
+      renderPresetsList();
+      if (isAdmin()) {
+        showToast('⏳ Збереження ракурсів на GitHub для всіх...', 2500);
+        const ok = await syncCatalogToGitHub();
+        if (ok) showToast(toastMsg || '✅ Ракурси збережено для всіх!', 3200);
+        else showToast('⚠️ Збережено локально, але не вдалося синхронізувати з GitHub.', 4000);
+      } else {
+        showToast(toastMsg || 'Ракурс збережено локально.');
+      }
+    }
+
+    function startInlineRename(locId, index, rowEl, currentName) {
+      if (!isAdmin()) return;
+      rowEl.innerHTML = '';
+      const inp = document.createElement('input');
+      inp.type = 'text';
+      inp.value = currentName;
+      inp.className = 'w-full px-2 py-1.5 rounded-lg bg-obsidian border border-gold text-xs text-white focus:outline-none';
+      rowEl.appendChild(inp);
+      inp.focus();
+      inp.select();
+
+      let done = false;
+      const commit = () => {
+        if (done) return;
+        done = true;
+        const val = inp.value.trim();
+        const arr = ensureEditablePresets(locId);
+        if (val && arr[index] && val !== currentName) {
+          arr[index].name = val;
+          persistPresets(`✅ Назву змінено на "${val}" (для всіх)`);
+        } else {
+          renderPresetsList();
+        }
+      };
+
+      inp.addEventListener('keydown', (e) => {
+        e.stopPropagation();
+        if (e.key === 'Enter') commit();
+        if (e.key === 'Escape') { done = true; renderPresetsList(); }
+      });
+      inp.addEventListener('blur', commit);
+    }
+
+    function renderPresetsList(autoEditIndex = -1) {
       const list = document.getElementById('presets-list');
       list.innerHTML = '';
       const locId = state.currentLocationId;
-      const base = locId === 'dee-office' ? DEE_OFFICE_PRESETS : [];
-      const custom = state.customPresets[locId] || [];
-      const all = [...base, ...custom];
+      if (!locId) return;
+
+      const all = ensureEditablePresets(locId);
+      const adminActive = isAdmin();
 
       if (all.length === 0) {
-        list.innerHTML = `<div class="text-[11px] text-gray-500 py-1">Натисніть "+ Зберегти", щоб закріпити поточний ракурс.</div>`;
+        list.innerHTML = `<div class="text-[11px] text-gray-500 py-1">${adminActive ? 'Наведіть камеру на потрібний вид і натисніть "+ Зберегти".' : 'Для цієї локації ще не додано збережених ракурсів.'}</div>`;
         return;
       }
 
-      all.forEach((p) => {
+      all.forEach((p, idx) => {
+        const row = document.createElement('div');
+        row.className = 'group flex items-center gap-1 rounded-xl bg-charcoal hover:bg-panel border border-borderDark hover:border-gold transition p-1';
+
+        if (adminActive && idx === autoEditIndex) {
+          list.appendChild(row);
+          startInlineRename(locId, idx, row, p.name);
+          return;
+        }
+
         const btn = document.createElement('button');
-        btn.className = 'w-full text-left px-2.5 py-2 rounded-xl bg-charcoal hover:bg-panel border border-borderDark hover:border-gold text-xs text-gray-200 transition truncate';
+        btn.className = 'flex-1 min-w-0 text-left px-2 py-1.5 text-xs text-gray-200 truncate';
         btn.textContent = p.name;
-        btn.onclick = () => jumpToPreset(p, true);
-        list.appendChild(btn);
+        btn.title = adminActive ? 'Клік — перейти | Подвійний клік — перейменувати' : p.name;
+
+        let clickTimer = null;
+        btn.onclick = () => {
+          if (adminActive) {
+            clearTimeout(clickTimer);
+            clickTimer = setTimeout(() => jumpToPreset(p, true), 220);
+          } else {
+            jumpToPreset(p, true);
+          }
+        };
+        if (adminActive) {
+          btn.ondblclick = (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            clearTimeout(clickTimer);
+            startInlineRename(locId, idx, row, p.name);
+          };
+        }
+        row.appendChild(btn);
+
+        if (adminActive) {
+          const btnUpdate = document.createElement('button');
+          btnUpdate.className = 'shrink-0 w-6 h-6 rounded-lg hover:bg-gold/20 text-[11px] text-gray-400 hover:text-goldLight flex items-center justify-center transition';
+          btnUpdate.textContent = '🎯';
+          btnUpdate.title = 'Перезаписати під поточний ракурс камери';
+          btnUpdate.onclick = (e) => {
+            e.stopPropagation();
+            window.updatePresetAngle(idx);
+          };
+
+          const btnEdit = document.createElement('button');
+          btnEdit.className = 'shrink-0 w-6 h-6 rounded-lg hover:bg-gold/20 text-[11px] text-gray-400 hover:text-goldLight flex items-center justify-center transition';
+          btnEdit.textContent = '✏️';
+          btnEdit.title = 'Перейменувати ракурс';
+          btnEdit.onclick = (e) => {
+            e.stopPropagation();
+            startInlineRename(locId, idx, row, p.name);
+          };
+
+          const btnDel = document.createElement('button');
+          btnDel.className = 'shrink-0 w-6 h-6 rounded-lg hover:bg-red-500/20 text-[11px] text-gray-400 hover:text-red-400 flex items-center justify-center transition';
+          btnDel.textContent = '✕';
+          btnDel.title = 'Видалити ракурс';
+          btnDel.onclick = (e) => {
+            e.stopPropagation();
+            window.deletePresetAngle(idx);
+          };
+
+          row.appendChild(btnUpdate);
+          row.appendChild(btnEdit);
+          row.appendChild(btnDel);
+        }
+
+        list.appendChild(row);
       });
     }
 
     window.saveCurrentAngle = () => {
+      if (!isAdmin()) {
+        showToast('🔒 Зберігати ракурси для всіх може лише адміністратор.');
+        return;
+      }
       const locId = state.currentLocationId;
       if (!locId) return;
-      if (!state.customPresets[locId]) state.customPresets[locId] = [];
-      const num = state.customPresets[locId].length + 1;
-      state.customPresets[locId].push({
-        name: `★ Ракурс #${num} (${Math.round(camState.focal)}mm)`,
-        pos: [camState.pos.x, camState.pos.y, camState.pos.z],
-        yaw: camState.yaw,
-        pitch: camState.pitch,
-        focal: camState.focal
+      const arr = ensureEditablePresets(locId);
+      const num = arr.length + 1;
+      arr.push({
+        name: `${num}. Новий ракурс (${Math.round(camState.focal)}mm)`,
+        pos: isPanoramaMode ? [0, 0, 0] : [camState.pos.x, camState.pos.y, camState.pos.z],
+        yaw: Number(camState.yaw.toFixed(4)),
+        pitch: Number(camState.pitch.toFixed(4)),
+        focal: Math.round(camState.focal),
+        isPano: isPanoramaMode
       });
       saveState();
-      renderPresetsList();
-      showToast('Ракурс збережено!');
+      renderPresetsList(arr.length - 1);
+      syncCatalogToGitHub().then(ok => {
+        if (ok) showToast('✅ Ракурс додано і збережено для всіх! Введіть назву та натисніть Enter.', 3500);
+      });
+    };
+
+    window.updatePresetAngle = (index) => {
+      if (!isAdmin()) return;
+      const locId = state.currentLocationId;
+      if (!locId) return;
+      const arr = ensureEditablePresets(locId);
+      if (!arr[index]) return;
+      arr[index].pos = isPanoramaMode ? [0, 0, 0] : [camState.pos.x, camState.pos.y, camState.pos.z];
+      arr[index].yaw = Number(camState.yaw.toFixed(4));
+      arr[index].pitch = Number(camState.pitch.toFixed(4));
+      arr[index].focal = Math.round(camState.focal);
+      arr[index].isPano = isPanoramaMode;
+      persistPresets(`🎯 Ракурс "${arr[index].name}" оновлено для всіх!`);
+    };
+
+    window.deletePresetAngle = (index) => {
+      if (!isAdmin()) return;
+      const locId = state.currentLocationId;
+      if (!locId) return;
+      const arr = ensureEditablePresets(locId);
+      if (!arr[index]) return;
+      const removed = arr.splice(index, 1)[0];
+      persistPresets(`🗑️ Ракурс "${removed.name}" видалено для всіх.`);
     };
 
     function updateLightsFromSliders() {
@@ -2330,6 +2618,8 @@
     });
 
     // Boot
+    const searchEl = document.getElementById('search-input');
+    if (searchEl) searchEl.value = '';
     loadState();
     applyAdminUI();
     renderHub();
