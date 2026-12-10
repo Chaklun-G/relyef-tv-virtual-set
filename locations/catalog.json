@@ -310,6 +310,18 @@
         "pitch": -0.205,
         "focal": 18,
         "isPano": true
+      },
+      {
+        "name": "3. Новий ракурс (18mm)",
+        "pos": [
+          0,
+          0,
+          0
+        ],
+        "yaw": 9.3442,
+        "pitch": -0.1814,
+        "focal": 18,
+        "isPano": true
       }
     ]
   },
