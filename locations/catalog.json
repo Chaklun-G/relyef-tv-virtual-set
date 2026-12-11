@@ -12,7 +12,8 @@
       "id": "wiz-pool-hall",
       "name": "Хол - гостинна біля басейну в будинку Чаклуна G",
       "zone": "Будинок Чаклуна G — Інтер'єри",
-      "desc": "Простора зона відпочинку перед входом до басейну."
+      "desc": "Простора зона відпочинку перед входом до басейну.",
+      "hasPanorama": true
     },
     {
       "id": "wiz-pool-sauna",
@@ -352,11 +353,13 @@
         "focal": 18,
         "isPano": true
       }
-    ]
+    ],
+    "wiz-pool-hall": []
   },
   "presetsInitialized": {
     "dee-office": true,
     "bosor-entry": true,
-    "wiz-bedroom": true
+    "wiz-bedroom": true,
+    "wiz-pool-hall": true
   }
 }
