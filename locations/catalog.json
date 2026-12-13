@@ -292,6 +292,14 @@
       "name": "Місце сили 1",
       "zone": "Місця сили Чаклунів G",
       "desc": "Природне освітлення",
+      "custom": true,
+      "hasPanorama": true
+    },
+    {
+      "id": "custom-1797166191474",
+      "name": "Місце сили 2",
+      "zone": "Місця сили Чаклунів G",
+      "desc": "Природна атмосфера",
       "custom": true
     }
   ],
@@ -361,12 +369,14 @@
         "isPano": true
       }
     ],
-    "wiz-pool-hall": []
+    "wiz-pool-hall": [],
+    "custom-1797165572093": []
   },
   "presetsInitialized": {
     "dee-office": true,
     "bosor-entry": true,
     "wiz-bedroom": true,
-    "wiz-pool-hall": true
+    "wiz-pool-hall": true,
+    "custom-1797165572093": true
   }
 }
