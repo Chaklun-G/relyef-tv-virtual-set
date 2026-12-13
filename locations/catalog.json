@@ -80,7 +80,8 @@
       "id": "wiz-guest-1",
       "name": "Гостьова кімната 1 Чаклуна G в будинку Чаклуна G",
       "zone": "Будинок Чаклуна G — Інтер'єри",
-      "desc": "Гостьові апартаменти №1."
+      "desc": "Гостьові апартаменти №1.",
+      "hasPanorama": true
     },
     {
       "id": "wiz-guest-2",
@@ -384,13 +385,15 @@
       }
     ],
     "wiz-pool-hall": [],
-    "custom-1797165572093": []
+    "custom-1797165572093": [],
+    "wiz-guest-1": []
   },
   "presetsInitialized": {
     "dee-office": true,
     "bosor-entry": true,
     "wiz-bedroom": true,
     "wiz-pool-hall": true,
-    "custom-1797165572093": true
+    "custom-1797165572093": true,
+    "wiz-guest-1": true
   }
 }
