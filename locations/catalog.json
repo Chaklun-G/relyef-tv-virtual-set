@@ -303,7 +303,8 @@
       "name": "Місце сили 2",
       "zone": "Місця сили Чаклунів G",
       "desc": "Природна атмосфера",
-      "custom": true
+      "custom": true,
+      "hasPanorama": true
     },
     {
       "id": "custom-1797166327002",
@@ -317,7 +318,8 @@
       "name": "Місце сили 4",
       "zone": "Місця сили Чаклунів G",
       "desc": "Природна атмосфер",
-      "custom": true
+      "custom": true,
+      "hasPanorama": true
     }
   ],
   "customPresets": {
@@ -390,7 +392,22 @@
     "custom-1797165572093": [],
     "wiz-guest-1": [],
     "wiz-guest-2": [],
-    "wiz-guest-3": []
+    "wiz-guest-3": [],
+    "custom-1797166358058": [],
+    "custom-1797166191474": [
+      {
+        "name": "1. Новий ракурс (18mm)",
+        "pos": [
+          0,
+          0,
+          0
+        ],
+        "yaw": 1.5322,
+        "pitch": -0.1277,
+        "focal": 18,
+        "isPano": true
+      }
+    ]
   },
   "presetsInitialized": {
     "dee-office": true,
@@ -400,6 +417,8 @@
     "custom-1797165572093": true,
     "wiz-guest-1": true,
     "wiz-guest-2": true,
-    "wiz-guest-3": true
+    "wiz-guest-3": true,
+    "custom-1797166358058": true,
+    "custom-1797166191474": true
   }
 }
